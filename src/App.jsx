@@ -82,7 +82,6 @@ export default function App() {
   const [innings2Striker, setInnings2Striker] = useState('');
   const [innings2NonStriker, setInnings2NonStriker] = useState('');
   const [innings2Bowler, setInnings2Bowler] = useState('');
-  const [innings2Keeper, setInnings2Keeper] = useState('');
   const [innings2StarPlayer, setInnings2StarPlayer] = useState('');
   const [innings2RotatingOpener, setInnings2RotatingOpener] = useState('');
 
@@ -91,11 +90,9 @@ export default function App() {
   const [extraDismissalType, setExtraDismissalType] = useState('NONE'); // 'NONE' | 'RUN_OUT' | 'STUMPED'
   const [extraOutTarget, setExtraOutTarget] = useState('striker');
   const [extraFielder, setExtraFielder] = useState('');
-  const [extraKeeper, setExtraKeeper] = useState('');
 
   const [wicketMode, setWicketMode] = useState('BOWLED'); // 'BOWLED' | 'CAUGHT' | 'RUN_OUT' | 'STUMPED' | 'RETIRED_HURT'
   const [wicketFielder, setWicketFielder] = useState('');
-  const [wicketKeeper, setWicketKeeper] = useState('');
   const [runOutRuns, setRunOutRuns] = useState(0);
   const [runOutTarget, setRunOutTarget] = useState('striker');
 
@@ -301,7 +298,6 @@ export default function App() {
         };
 
         const outBatterObj = outBatterRole === 'nonStriker' ? updatedNonStriker : updatedStriker;
-        const keeperUsed = keeperName || prev.wicketKeeper || 'Keeper';
 
         let dismissalText = '';
         if (isWicket) {
@@ -531,7 +527,6 @@ export default function App() {
             setInnings2Striker(nextBatSquad[0]?.name || '');
             setInnings2NonStriker(nextBatSquad[1]?.name || '');
             setInnings2Bowler(nextBowlAllowed[0]?.name || '');
-            setInnings2Keeper(
               nextBowlSquad.find((p) => p.name !== (nextBowlAllowed[0]?.name || ''))?.name ||
                 nextBowlSquad[0]?.name ||
                 ''
@@ -700,7 +695,6 @@ export default function App() {
         const bowlSquad = TOURNAMENT_TEAMS[matchState.bowlingTeam]?.players || [];
         setWicketMode('BOWLED');
         setWicketFielder(bowlSquad[0]?.name || '');
-        setWicketKeeper(matchState.wicketKeeper || bowlSquad[0]?.name || '');
         setRunOutRuns(0);
         setRunOutTarget('striker');
         setPendingActionModal({ type: 'wicket_options' });
@@ -710,7 +704,6 @@ export default function App() {
         setExtraRunsInput(0);
         setExtraDismissalType('NONE');
         setExtraFielder(bowlSquad[0]?.name || '');
-        setExtraKeeper(matchState.wicketKeeper || bowlSquad[0]?.name || '');
         setPendingActionModal({ type: 'extra_runs', extraType: 'wide' });
       } else if (k === 'n') {
         e.preventDefault();
@@ -718,7 +711,6 @@ export default function App() {
         setExtraRunsInput(0);
         setExtraDismissalType('NONE');
         setExtraFielder(bowlSquad[0]?.name || '');
-        setExtraKeeper(matchState.wicketKeeper || bowlSquad[0]?.name || '');
         setPendingActionModal({ type: 'extra_runs', extraType: 'noball' });
       } else if (k === 's') {
         e.preventDefault();
@@ -857,13 +849,11 @@ export default function App() {
             setExtraDismissalType('NONE');
             setExtraOutTarget('striker');
             setExtraFielder(bowlingSquad[0]?.name || '');
-            setExtraKeeper(matchState.wicketKeeper || bowlingSquad[0]?.name || '');
             setPendingActionModal({ type: 'extra_runs', extraType });
           }}
           onOpenWicket={() => {
             setWicketMode('BOWLED');
             setWicketFielder(bowlingSquad[0]?.name || '');
-            setWicketKeeper(matchState.wicketKeeper || bowlingSquad[0]?.name || '');
             setRunOutRuns(0);
             setRunOutTarget('striker');
             setPendingActionModal({ type: 'wicket_options' });
@@ -950,7 +940,6 @@ export default function App() {
                 wicketKind: hasWicket ? extraDismissalType : 'BOWLED',
                 outBatterRole: extraOutTarget,
                 fielderName: extraFielder,
-                keeperName: extraKeeper,
               });
               setPendingActionModal(null);
             }}
@@ -1041,8 +1030,6 @@ export default function App() {
 
                   {extraDismissalType === 'STUMPED' && (
                     <select
-                      value={extraKeeper}
-                      onChange={(e) => setExtraKeeper(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
                     >
                       {bowlingSquad.map((p) => (
@@ -1085,7 +1072,8 @@ export default function App() {
                 { id: 'CAUGHT', label: '2. Caught' },
                 { id: 'RUN_OUT', label: '3. Run Out' },
                 { id: 'STUMPED', label: '4. Stumped' },
-                { id: 'RETIRED_HURT', label: '5. Retired Hurt' },
+                { id: 'SIX_OUT', label: '5. Six Out (6 & OUT)' },
+                { id: 'RETIRED_HURT', label: '6. Retired Hurt' },
               ].map((opt) => (
                 <button
                   key={opt.id}
@@ -1127,21 +1115,14 @@ export default function App() {
             )}
 
             {wicketMode === 'STUMPED' && (
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                <label className="text-xs font-bold text-slate-400 block">
-                  Wicket Keeper (Bowler: {matchState.bowler.name})
-                </label>
-                <select
-                  value={wicketKeeper}
-                  onChange={(e) => setWicketKeeper(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
-                >
-                  {bowlingSquad.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">
+                Stumped off bowler: <b className="text-amber-400">{matchState.bowler.name}</b>
+              </div>
+            )}
+
+            {wicketMode === 'SIX_OUT' && (
+              <div className="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">
+                6 &amp; OUT credited to bowler: <b className="text-amber-400">{matchState.bowler.name}</b>
               </div>
             )}
 
@@ -1217,7 +1198,6 @@ export default function App() {
                   wicketKind: wicketMode,
                   outBatterRole: wicketMode === 'RUN_OUT' ? runOutTarget : 'striker',
                   fielderName: wicketFielder,
-                  keeperName: wicketKeeper,
                 });
                 setPendingActionModal(null);
               }}
@@ -1446,7 +1426,6 @@ export default function App() {
                 </select>
                 <select
                   value={innings2Keeper}
-                  onChange={(e) => setInnings2Keeper(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
                 >
                   {nextBowlSquad.map((p) => (
@@ -1509,7 +1488,6 @@ export default function App() {
                       },
                       battingTeam: nextBatTeam,
                       bowlingTeam: nextBowlTeam,
-                      wicketKeeper: innings2Keeper || nextBowlSquad[0]?.name || 'Keeper',
                       runs: 0,
                       wickets: 0,
                       legalBalls: 0,
@@ -1612,7 +1590,6 @@ export default function App() {
                 matchTitle: `LEAGUE MATCH 1 • ${m1.time}`,
                 battingTeam: firstBat,
                 bowlingTeam: firstBowl,
-                wicketKeeper: bowlSquad.find((p) => p.name !== (bowlAllowed[0]?.name || ''))?.name || bowlSquad[0]?.name || 'Keeper',
                 totalOvers: 5,
                 strikerName: batSquad[0]?.name || 'Batter 1',
                 nonStrikerName: batSquad[1]?.name || 'Batter 2',

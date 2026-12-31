@@ -27,7 +27,7 @@ export default function ScorerDeskView({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-extrabold uppercase text-emerald-400">
-              {matchState.battingTeam} vs {matchState.bowlingTeam} • WK: {matchState.wicketKeeper || '—'}
+              {matchState.battingTeam} vs {matchState.bowlingTeam}
             </span>
             {isPowerPlay && (
               <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400 text-slate-950 animate-pulse">

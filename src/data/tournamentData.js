@@ -153,12 +153,6 @@ export const createInitialMatchState = (overrides = {}) => {
   const bowlingTeam = overrides.bowlingTeam || 'APPLE';
   const allowedBowlers = getAllowedBowlers(bowlingTeam);
   const defaultBowler = overrides.bowlerName || allowedBowlers[0]?.name || 'Sandeep Nayak';
-  const bowlSquad = TOURNAMENT_TEAMS[bowlingTeam]?.players || [];
-  const defaultKeeper =
-    overrides.wicketKeeper ||
-    bowlSquad.find((p) => p.name !== defaultBowler)?.name ||
-    bowlSquad[0]?.name ||
-    'Keeper';
   const batSquad = TOURNAMENT_TEAMS[battingTeam]?.players || [];
 
   return {
@@ -168,7 +162,6 @@ export const createInitialMatchState = (overrides = {}) => {
     matchTitle: overrides.matchTitle || 'LEAGUE MATCH 1 • 3:30 PM',
     battingTeam,
     bowlingTeam,
-    wicketKeeper: defaultKeeper,
     totalOvers: overrides.totalOvers || 5,
     innings: 1,
     targetScore: null,

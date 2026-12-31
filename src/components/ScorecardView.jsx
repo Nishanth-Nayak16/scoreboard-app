@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Radio } from 'lucide-react';
 import BallPill from './BallPill';
 import { calculateEconomy, calculateStrikeRate, formatOvers } from '../data/tournamentData';
 
@@ -8,6 +9,9 @@ export default function ScorecardView({
   scorecardInningsView,
   onChangeInningsView,
 }) {
+  const [showLiveCommentary, setShowLiveCommentary] = useState(false);
+  const [selectedOverFilter, setSelectedOverFilter] = useState('ALL');
+
   const hasFirstInnings = Boolean(matchState.firstInningsSummary);
   const showFirst = hasFirstInnings && scorecardInningsView === 'first';
   const viewData = showFirst
@@ -42,6 +46,36 @@ export default function ScorecardView({
       : []),
   ];
 
+  const flattenedBalls = [];
+  allOversLog.forEach((ov) => {
+    (ov.balls || []).forEach((b, idx) => {
+      if (typeof b === 'string') {
+        flattenedBalls.push({
+          overNum: ov.overNum,
+          ballInOver: idx + 1,
+          label: b,
+          type: 'run',
+          bowler: ov.bowler || '—',
+          striker: '—',
+          nonStriker: '—',
+          commentary: b,
+        });
+      } else {
+        flattenedBalls.push({
+          overNum: ov.overNum,
+          ballInOver: idx + 1,
+          ...b,
+          bowler: b.bowler || ov.bowler || '—',
+        });
+      }
+    });
+  });
+
+  const filteredCommentary =
+    selectedOverFilter === 'ALL'
+      ? [...flattenedBalls].reverse()
+      : [...flattenedBalls].filter((b) => String(b.overNum) === String(selectedOverFilter)).reverse();
+
   const totalExtrasCount =
     (viewData.extras?.wides || 0) +
     (viewData.extras?.noBalls || 0) +
@@ -74,27 +108,118 @@ export default function ScorecardView({
             {viewData.extras?.noBalls || 0}, B {viewData.extras?.byes || 0})
           </p>
         </div>
-        {hasFirstInnings && (
-          <div className="flex gap-2">
-            <button
-              onClick={() => onChangeInningsView('first')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                showFirst ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'
-              }`}
-            >
-              1st Innings ({matchState.firstInningsSummary.team})
-            </button>
-            <button
-              onClick={() => onChangeInningsView('current')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                !showFirst ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
-              }`}
-            >
-              2nd Innings ({matchState.battingTeam})
-            </button>
-          </div>
-        )}
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowLiveCommentary((prev) => !prev)}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer border ${
+              showLiveCommentary
+                ? 'bg-rose-600 text-white border-rose-400'
+                : 'bg-slate-800 text-emerald-300 border-emerald-500/40 hover:bg-slate-700'
+            }`}
+          >
+            <Radio className="w-4 h-4" />
+            {showLiveCommentary ? 'Live Commentary: ON' : 'Live'}
+          </button>
+
+          {hasFirstInnings && (
+            <>
+              <button
+                onClick={() => onChangeInningsView('first')}
+                className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                  showFirst ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                1st Innings ({matchState.firstInningsSummary.team})
+              </button>
+              <button
+                onClick={() => onChangeInningsView('current')}
+                className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                  !showFirst ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                2nd Innings ({matchState.battingTeam})
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {showLiveCommentary && (
+        <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black uppercase text-emerald-400">
+                Live Ball-by-Ball Commentary History
+              </h3>
+              <p className="text-xs text-slate-400">
+                Shows striker, non-striker, bowler, and dismissal details for every delivery.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setSelectedOverFilter('ALL')}
+                className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                  selectedOverFilter === 'ALL'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'bg-slate-950 text-slate-300 border border-slate-800'
+                }`}
+              >
+                All Overs
+              </button>
+              {allOversLog.map((ov) => (
+                <button
+                  key={ov.overNum}
+                  type="button"
+                  onClick={() => setSelectedOverFilter(String(ov.overNum))}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    String(selectedOverFilter) === String(ov.overNum)
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-slate-950 text-slate-300 border border-slate-800'
+                  }`}
+                >
+                  Over {ov.overNum}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredCommentary.length === 0 ? (
+            <p className="text-xs text-slate-500">No ball history recorded yet.</p>
+          ) : (
+            <div className="space-y-2.5 max-h-[28rem] overflow-y-auto pr-1">
+              {filteredCommentary.map((item, idx) => (
+                <div
+                  key={`${item.overNum}-${item.ballInOver}-${idx}`}
+                  className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    item.type === 'wicket'
+                      ? 'bg-rose-950/40 border-rose-500/50'
+                      : 'bg-slate-950 border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-black text-amber-400 min-w-[68px]">
+                      {item.overNum}.{item.ballInOver}
+                    </span>
+                    <BallPill ball={item} size="md" />
+                    <div>
+                      <div className="text-sm font-bold text-white">
+                        {item.commentary || `${item.bowler} to ${item.striker}: ${item.label}`}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        On Strike: <b className="text-emerald-300">{item.striker || '—'}</b> •
+                        Non-Striker: {item.nonStriker || '—'} • Bowler: {item.bowler || '—'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5">

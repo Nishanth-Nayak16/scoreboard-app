@@ -12,14 +12,8 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
   const [rotatingOpener, setRotatingOpener] = useState('');
 
   const battingSquad = TOURNAMENT_TEAMS[battingTeam]?.players || [];
-  const bowlingSquad = TOURNAMENT_TEAMS[bowlingTeam]?.players || [];
   const allowedBowlers = getAllowedBowlers(bowlingTeam);
   const [bowlerName, setBowlerName] = useState(allowedBowlers[0]?.name || '');
-  const [wicketKeeper, setWicketKeeper] = useState(
-    bowlingSquad.find((p) => p.name !== (allowedBowlers[0]?.name || ''))?.name ||
-      bowlingSquad[0]?.name ||
-      ''
-  );
 
   const usedStarsForBatTeam = tournament.usedStarPlayers[battingTeam] || [];
   const usedRotForBatTeam = tournament.usedRotatingOpeners[battingTeam] || [];
@@ -85,8 +79,6 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
                 setBowlingTeam(nextBowl);
                 const firstAllowed = getAllowedBowlers(nextBowl)[0]?.name || '';
                 setBowlerName(firstAllowed);
-                const squad = TOURNAMENT_TEAMS[nextBowl]?.players || [];
-                setWicketKeeper(squad.find((p) => p.name !== firstAllowed)?.name || squad[0]?.name || '');
               }}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
             >
@@ -97,7 +89,7 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-bold text-slate-400 block mb-1">
               Overs (Default 5)
@@ -123,22 +115,6 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
               {allowedBowlers.map((b) => (
                 <option key={b.name} value={b.name}>
                   {b.name} ({b.role})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs font-bold text-emerald-400 block mb-1">
-              Wicket Keeper ({bowlingTeam})
-            </label>
-            <select
-              value={wicketKeeper}
-              onChange={(e) => setWicketKeeper(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
-            >
-              {bowlingSquad.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name}
                 </option>
               ))}
             </select>
@@ -208,7 +184,6 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
                     : `${stage} • ${battingTeam} vs ${bowlingTeam}`,
                 battingTeam,
                 bowlingTeam,
-                wicketKeeper,
                 totalOvers,
                 bowlerName,
                 starPlayer: stage === 'LEAGUE' ? starPlayer || null : null,
