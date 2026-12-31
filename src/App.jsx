@@ -1703,6 +1703,13 @@ export default function App() {
                   }),
                   false
                 );
+                setPendingActionModal(null);
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer"
+            >
+              Start Next Over
+            </button>
+          </div>
         </div>
       )}
 
@@ -1758,8 +1765,6 @@ export default function App() {
           />
         );
       })()}
-        </div>
-      )}
 
       {isSetupOpen && (
         <SetupNextMatchModal
@@ -1784,8 +1789,19 @@ export default function App() {
               }
               persistTournament(nextT);
             }
-            performHardResetAndSetup(cfg, false);
+            const freshMatch = createInitialMatchState(cfg);
+            autoPointsAwardedRef.current = null;
+            setHistory([]);
+            setPendingActionModal(null);
+            setScorecardInningsView('current');
+            try {
+              localStorage.removeItem(HISTORY_STORAGE_KEY);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(freshMatch));
+            } catch (e) {}
+            setMatchState(freshMatch);
+            channelRef.current?.postMessage({ type: 'SYNC_STATE', payload: freshMatch });
             setIsSetupOpen(false);
+            showToast(`Match started & synced (${cfg.battingTeam} vs ${cfg.bowlingTeam})`);
           }}
         />
       )}
