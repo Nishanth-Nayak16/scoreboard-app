@@ -1703,16 +1703,6 @@ export default function App() {
                   }),
                   false
                 );
-                setPendingActionModal(null);
-              }}
-              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer"
-            >
-              Start Next Over
-            </button>
-          </div>
-        </div>
-      )}
-
       {isLotteryOpen && (
         <TeamOrderModal
           mode="league"
@@ -1775,37 +1765,6 @@ export default function App() {
         </div>
       )}
 
-      {isLotteryOpen && (
-        <TeamOrderModal
-          seedOrder={tournament.seedOrder}
-          onClose={() => setIsLotteryOpen(false)}
-          onSave={(newOrder) => {
-            const m1 = LEAGUE_SCHEDULE[0];
-            const firstBat = newOrder[m1.slotA - 1];
-            const firstBowl = newOrder[m1.slotB - 1];
-            const batSquad = TOURNAMENT_TEAMS[firstBat]?.players || [];
-            const bowlAllowed = getAllowedBowlers(firstBowl);
-            persistTournament({ ...tournament, seedOrder: newOrder, lotteryConfirmed: true });
-            setIsLotteryOpen(false);
-            performHardResetAndSetup(
-              {
-                stage: 'LEAGUE',
-                matchNumber: 1,
-                matchTitle: `LEAGUE MATCH 1 • ${m1.time}`,
-                battingTeam: firstBat,
-                bowlingTeam: firstBowl,
-                totalOvers: 5,
-                strikerName: batSquad[0]?.name || 'Batter 1',
-                nonStrikerName: batSquad[1]?.name || 'Batter 2',
-                bowlerName: bowlAllowed[0]?.name || 'Bowler 1',
-              },
-              true
-            );
-            showToast(`Order saved! Match 1 loaded (${firstBat} vs ${firstBowl}).`);
-          }}
-        />
-      )}
-
       {isSetupOpen && (
         <SetupNextMatchModal
           match={matchState}
@@ -1836,3 +1795,4 @@ export default function App() {
       )}
     </div>
   );
+}
