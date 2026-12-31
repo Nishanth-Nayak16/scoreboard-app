@@ -1703,6 +1703,9 @@ export default function App() {
                   }),
                   false
                 );
+        </div>
+      )}
+
       {isLotteryOpen && (
         <TeamOrderModal
           mode="league"
@@ -1755,13 +1758,6 @@ export default function App() {
           />
         );
       })()}
- setPendingActionModal(null);
-              }}
-              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer"
-            >
-              Start Next Over
-            </button>
-          </div>
         </div>
       )}
 
