@@ -1411,7 +1411,7 @@ export default function App() {
                   ))}
                 </select>
               </div>
-              <div <div>
+              <div>
                 <select
                   value={innings2Bowler}
                   onChange={(e) => setInnings2Bowler(e.target.value)}
