@@ -16,30 +16,47 @@ export default function ScorerDeskView({
   onRunClick,
   onOpenExtra,
   onOpenWicket,
+  tournament,
+  onOpenTeamOrder,
+  onOpenPlayoffOrder,
   onOpenSetup,
   onStartNextInnings,
+  onOpenNextScheduledMatch,
 }) {
   if (!matchState.matchStarted) {
+    const orderLocked = Boolean(tournament?.lotteryConfirmed);
     return (
       <main className="flex-1 max-w-3xl w-full mx-auto p-6 flex items-center justify-center">
         <div className="w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 sm:p-12 text-center space-y-5">
           <span className="inline-block px-4 py-1.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 font-black text-xs uppercase tracking-widest">
-            Ready For Toss &amp; Lineup
+            {orderLocked ? 'Step 2: Setup Match in Locked Order' : 'Step 1: Set Team Order First'}
           </span>
           <h2 className="text-3xl sm:text-5xl font-black text-white uppercase">
             Game About to Start
           </h2>
           <p className="text-sm text-slate-400 max-w-md mx-auto">
-            No teams or players are selected yet. Click below to pick the Batting Team, Bowling Team, Opening Bowler, and Star Player to start scoring.
+            {orderLocked
+              ? `Team order is locked (${(tournament.seedOrder || []).join(' → ')}). Setup Match to begin.`
+              : 'Enter and lock the 1–5 Team Order first. Match setup unlocks immediately after.'}
           </p>
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={onOpenSetup}
-              className="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer shadow-lg"
-            >
-              Setup &amp; Start Match
-            </button>
+          <div className="pt-2 flex flex-wrap justify-center gap-3">
+            {!orderLocked ? (
+              <button
+                type="button"
+                onClick={onOpenTeamOrder}
+                className="px-7 py-3.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-sm cursor-pointer shadow-lg"
+              >
+                Set Team Order (1–5)
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenSetup}
+                className="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer shadow-lg"
+              >
+                Setup Match
+              </button>
+            )}
           </div>
         </div>
       </main>
@@ -117,13 +134,31 @@ export default function ScorerDeskView({
           )}
 
           {matchState.matchResult && (
-            <div className="mt-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/50">
+            <div className="mt-4 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400/50 space-y-3">
               <div className="text-sm font-black text-emerald-300">
                 🏆 {matchState.matchResult.summary}
                 {isLeagueStage && matchState.matchResult.winner !== 'TIE'
                   ? ' • +2 Points Added'
                   : ''}
               </div>
+              {isLeagueStage && matchState.matchNumber < 10 && (
+                <button
+                  type="button"
+                  onClick={onOpenNextScheduledMatch}
+                  className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer"
+                >
+                  Setup Next Scheduled Match (Match {matchState.matchNumber + 1})
+                </button>
+              )}
+              {isLeagueStage && matchState.matchNumber >= 10 && (
+                <button
+                  type="button"
+                  onClick={onOpenPlayoffOrder}
+                  className="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs cursor-pointer"
+                >
+                  Group Stage Complete — Set Playoff Team Order
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -205,7 +205,7 @@ export default function App() {
         localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(freshTournament));
       } catch (e) {}
 
-      setTournament(freshTournament);
+      setTournament({ ...freshTournament, nextScheduledMatch: null });
       setMatchState(freshMatch);
       channelRef.current?.postMessage({
         type: 'HARD_RESET',
@@ -716,7 +716,29 @@ export default function App() {
       nextT.standings[loserCode] = l;
       showToast(`${matchState.matchResult.summary} (+2 pts added to ${winnerCode})`);
     }
+    const nextMatchNo = matchState.matchNumber + 1;
+    const sched = isLeague && nextMatchNo <= LEAGUE_SCHEDULE.length ? LEAGUE_SCHEDULE[nextMatchNo - 1] : null;
+    if (sched && Array.isArray(tournament.seedOrder) && tournament.seedOrder.length === 5) {
+      nextT.nextScheduledMatch = {
+        matchNumber: sched.matchNo,
+        time: sched.time,
+        battingTeam: tournament.seedOrder[sched.slotA - 1],
+        bowlingTeam: tournament.seedOrder[sched.slotB - 1],
+      };
+    } else if (isLeague && nextMatchNo > LEAGUE_SCHEDULE.length) {
+      nextT.nextScheduledMatch = null;
+    }
     persistTournament(nextT);
+    const leagueCount = (nextT.completedMatches || []).filter((m) => (m.stage || 'LEAGUE') === 'LEAGUE').length;
+    if (isLeague && leagueCount >= 10 && !nextT.playoffOrderLocked) {
+      const info = computePlayoffFromStandings(nextT);
+      persistTournament({
+        ...nextT,
+        playoffBracket: info.bracketType,
+        playoffOrder: info.order,
+      });
+      setTimeout(() => setIsPlayoffOrderOpen(true), 400);
+    }
   }, [matchState, tournament, persistTournament, showToast]);
 
   useEffect(() => {
@@ -790,6 +812,51 @@ export default function App() {
     });
   };
 
+  const openNextScheduledMatch = () => {
+    const nextNo = (matchState.matchNumber || 0) + 1;
+    const sched =
+      matchState.stage === 'LEAGUE' && nextNo <= LEAGUE_SCHEDULE.length
+        ? LEAGUE_SCHEDULE[nextNo - 1]
+        : null;
+    if (sched && Array.isArray(tournament.seedOrder) && tournament.seedOrder.length === 5) {
+      const bat = tournament.seedOrder[sched.slotA - 1];
+      const bowl = tournament.seedOrder[sched.slotB - 1];
+      setMatchState((prev) => ({
+        ...prev,
+        matchNumber: sched.matchNo,
+        battingTeam: bat,
+        bowlingTeam: bowl,
+        matchTitle: `LEAGUE MATCH ${sched.matchNo} • ${sched.time}`,
+      }));
+    }
+    setIsSetupOpen(true);
+  };
+
+  const [isPlayoffOrderOpen, setIsPlayoffOrderOpen] = useState(false);
+
+  const computePlayoffFromStandings = (tState) => {
+    const rows = Object.values(tState.standings || {}).sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      return b.won - a.won;
+    });
+    const hasUnbeatenLeader = rows.some((r) => r.played >= 4 && r.lost === 0 && r.won === r.played);
+    return {
+      bracketType: hasUnbeatenLeader ? 'A' : 'B',
+      order: rows.slice(0, 4).map((r) => r.code),
+      summary: rows.map((r) => ({ code: r.code, pts: r.points, won: r.won })),
+    };
+  };
+
+  const openPlayoffOrderModal = () => {
+    const info = computePlayoffFromStandings(tournament);
+    persistTournament({
+      ...tournament,
+      playoffBracket: info.bracketType,
+      playoffOrder: tournament.playoffOrder || info.order,
+    });
+    setIsPlayoffOrderOpen(true);
+  };
+
   if (viewMode === 'screen') {
     return <BigScreenDisplay match={matchState} isPowerPlay={isPowerPlay} onExitToScorer={() => setViewMode('scorer')} />;
   }
@@ -849,11 +916,12 @@ export default function App() {
           </button>
 
           <button
+            disabled={!tournament.lotteryConfirmed}
             onClick={() => setIsSetupOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs border border-slate-700 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white font-semibold text-xs border border-slate-700 cursor-pointer"
           >
             <Settings className="w-4 h-4" />
-            Setup Next Match
+            Setup Match
           </button>
 
           <button
@@ -920,8 +988,12 @@ export default function App() {
             setExtraFielder(bowlingSquad[0]?.name || '');
             setPendingActionModal({ type: 'extra_runs', extraType });
           }}
+          tournament={tournament}
+          onOpenTeamOrder={() => setIsLotteryOpen(true)}
+          onOpenPlayoffOrder={openPlayoffOrderModal}
           onOpenSetup={() => setIsSetupOpen(true)}
           onStartNextInnings={openStartNextInningsModal}
+          onOpenNextScheduledMatch={openNextScheduledMatch}
           onOpenWicket={() => {
             setWicketMode('BOWLED');
             setWicketFielder(bowlingSquad[0]?.name || '');
@@ -1593,35 +1665,59 @@ export default function App() {
 
       {pendingActionModal?.type === 'over_complete' && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
-            <h3 className="text-lg font-black text-amber-400">Over Complete — Select Next Bowler</h3>
-            <select
-              value={nextBowlerInput}
-              onChange={(e) => setNextBowlerInput(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
-            >
-              {allowedBowlers.map((b) => (
-                <option key={b.name} value={b.name}>
-                  {b.name} ({b.role}) — {formatOvers(matchState.bowlerOversMap[b.name] || 0)} ov
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={() => {
-                if (!nextBowlerInput) return;
-                commitMatchUpdate(
-                  (prev) => ({
-                    ...prev,
-                    bowler: {
-                      name: nextBowlerInput,
-                      legalBalls: prev.bowlerOversMap[nextBowlerInput] || 0,
-                      runs: prev.bowlingScorecard?.[nextBowlerInput]?.runs || 0,
-                      wickets: prev.bowlingScorecard?.[nextBowlerInput]?.wickets || 0,
-                    },
-                  }),
-                  false
-                );
-                setPendingActionModal(null);
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y      {isLotteryOpen && (
+        <TeamOrderModal
+          mode="league"
+          seedOrder={tournament.seedOrder}
+          locked={Boolean(tournament.lotteryConfirmed)}
+          onClose={() => setIsLotteryOpen(false)}
+          onSave={(newOrder) => {
+            const m1 = LEAGUE_SCHEDULE[0];
+            const firstBat = newOrder[m1.slotA - 1];
+            const firstBowl = newOrder[m1.slotB - 1];
+            persistTournament({
+              ...tournament,
+              seedOrder: newOrder,
+              lotteryConfirmed: true,
+              nextScheduledMatch: {
+                matchNumber: 1,
+                time: m1.time,
+                battingTeam: firstBat,
+                bowlingTeam: firstBowl,
+              },
+            });
+            setIsLotteryOpen(false);
+            showToast(`Team order locked! Match 1 ready (${firstBat} vs ${firstBowl}).`);
+          }}
+        />
+      )}
+
+      {isPlayoffOrderOpen && (() => {
+        const info = computePlayoffFromStandings(tournament);
+        return (
+          <TeamOrderModal
+            mode="playoff"
+            seedOrder={tournament.seedOrder}
+            playoffOrder={tournament.playoffOrder || info.order}
+            bracketType={tournament.playoffBracket || info.bracketType}
+            standingsSummary={info.summary}
+            locked={Boolean(tournament.playoffOrderLocked)}
+            onClose={() => setIsPlayoffOrderOpen(false)}
+            onSave={(chosenOrder) => {
+              persistTournament({
+                ...tournament,
+                playoffBracket: info.bracketType,
+                playoffOrder: chosenOrder,
+                playoffOrderLocked: true,
+              });
+              setIsPlayoffOrderOpen(false);
+              setIsSetupOpen(true);
+              showToast('Playoff team order set & locked!');
+            }}
+          />
+        );
+      })()}
+ setPendingActionModal(null);
               }}
               className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer"
             >
@@ -1692,4 +1788,3 @@ export default function App() {
       )}
     </div>
   );
-}
