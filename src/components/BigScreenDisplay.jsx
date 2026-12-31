@@ -15,9 +15,9 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
           </button>
         </div>
 
-        <header className="border-b-2 border-slate-800 pb-5 text-center">
-          <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-wide text-white">
-            {match.tournamentName}
+        <header className="border-b-2 border-slate-800 pb-5 text-center px-28">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase tracking-wide text-white leading-tight">
+            {(match.tournamentName || '').replace('2026-27', '2026\u201127')}
           </h1>
         </header>
 
@@ -82,18 +82,18 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
       )}
 
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-slate-800 pb-4">
-        <div>
-          <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-wide">
-            {match.tournamentName}
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-slate-800 pb-4 pr-36 sm:pr-40">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl font-black uppercase tracking-wide leading-tight">
+            {(match.tournamentName || '').replace('2026-27', '2026\u201127')}
           </h1>
           <p className="text-base sm:text-lg font-bold text-amber-400 uppercase">
             {match.matchTitle} • {match.battingTeam} vs {match.bowlingTeam}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           {isPowerPlay && (
-            <span className="px-4 py-2 rounded-2xl bg-amber-400 text-slate-950 font-black text-xl animate-pulse">
+            <span className="px-4 py-2 rounded-2xl bg-amber-400 text-slate-950 font-black text-lg sm:text-xl animate-pulse whitespace-nowrap">
               POWER PLAY (OVER 3)
             </span>
           )}

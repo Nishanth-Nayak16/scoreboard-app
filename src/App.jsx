@@ -159,36 +159,61 @@ export default function App() {
   }, []);
 
   const performCurrentMatchReset = useCallback(() => {
-    const freshMatch = createInitialMatchState(
-      matchState.matchStarted
-        ? {
-            matchStarted: true,
-            stage: matchState.stage,
-            matchNumber: matchState.matchNumber,
-            matchTitle: matchState.matchTitle,
-            battingTeam: matchState.battingTeam,
-            bowlingTeam: matchState.bowlingTeam,
-            totalOvers: matchState.totalOvers,
-            strikerName: matchState.striker?.name || '',
-            nonStrikerName: matchState.nonStriker?.name || '',
-            bowlerName: matchState.bowler?.name || '',
-            starPlayer: matchState.starPlayer || null,
-            rotatingOpener: matchState.rotatingOpener || null,
-          }
-        : {}
-    );
+    const keepStage = matchState.stage || 'LEAGUE';
+    const keepMatchNo = matchState.matchNumber || tournament?.nextScheduledMatch?.matchNumber || 1;
+    const freshMatch = createInitialMatchState({
+      matchStarted: false,
+      stage: keepStage,
+      matchNumber: keepMatchNo,
+    });
     autoPointsAwardedRef.current = null;
     setHistory([]);
     setPendingActionModal(null);
+    setScorecardInningsView('current');
     try {
       localStorage.removeItem(HISTORY_STORAGE_KEY);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(freshMatch));
     } catch (e) {}
 
+    // Refund Star Player & Rotating Opener locks from the match being reset
+    if (tournament) {
+      const batTeam = matchState.battingTeam;
+      const starToRefund = matchState.starPlayer;
+      const openersToRefund = new Set(
+        [
+          matchState.striker?.name,
+          matchState.nonStriker?.name,
+          matchState.rotatingOpener,
+        ].filter(Boolean)
+      );
+      const nextUsedStars = { ...(tournament.usedStarPlayers || {}) };
+      const nextUsedOpeners = { ...(tournament.usedRotatingOpeners || {}) };
+      if (batTeam) {
+        if (starToRefund && Array.isArray(nextUsedStars[batTeam])) {
+          nextUsedStars[batTeam] = nextUsedStars[batTeam].filter((p) => p !== starToRefund);
+        }
+        if (openersToRefund.size > 0 && Array.isArray(nextUsedOpeners[batTeam])) {
+          nextUsedOpeners[batTeam] = nextUsedOpeners[batTeam].filter((p) => !openersToRefund.has(p));
+        }
+      }
+      const nextCompleted = (tournament.completedMatches || []).filter(
+        (m) => !(m.matchNumber === matchState.matchNumber && (m.stage || 'LEAGUE') === keepStage)
+      );
+      persistTournament({
+        ...tournament,
+        usedStarPlayers: nextUsedStars,
+        usedRotatingOpeners: nextUsedOpeners,
+        completedMatches: nextCompleted,
+      });
+    }
+
     setMatchState(freshMatch);
     channelRef.current?.postMessage({ type: 'SYNC_STATE', payload: freshMatch });
-    showToast('Current match reset & synced to LED screen');
-  }, [matchState, showToast]);
+    if (tournament?.lotteryConfirmed) {
+      setIsSetupOpen(true);
+    }
+    showToast('Match reset & player locks refunded — select toss & lineup to start again');
+  }, [matchState, tournament, persistTournament, showToast]);
 
   const performHardResetAndSetup = useCallback(
     (newMatchConfig = null, openSetup = false) => {
@@ -236,10 +261,7 @@ export default function App() {
     currentOverNumber === 3 &&
     matchState.legalBalls < matchState.totalOvers * 6;
 
-  const computeStarPlayerRuns = (batRuns, overthrows = 0) => {
-    const doubled = Math.min(4, batRuns * 2);
-    return { effectiveBatRuns: doubled, totalRuns: doubled + Math.max(0, overthrows) };
-  };
+
 
   const recordBall = useCallback(
     ({
@@ -270,7 +292,7 @@ export default function App() {
       }
 
       commitMatchUpdate((prev) => {
-        const isSixOut = wicketKind === 'SIX_OUT' || runsScored === 6;
+        const isSixOut = isWicket && wicketKind === 'SIX_OUT';
         const effectiveWicketKind = isSixOut ? 'SIX_OUT' : wicketKind;
         const isRetiredHurt = isWicket && effectiveWicketKind === 'RETIRED_HURT';
 
@@ -293,11 +315,7 @@ export default function App() {
         let effectiveBatRuns = baseRunsForCalc;
         let totalBallRuns = baseRunsForCalc + (isWide || isNoBall ? 1 : 0) + overthrowRuns;
 
-        if (isStarActive && baseRunsForCalc > 0 && effectiveWicketKind !== 'RUN_OUT') {
-          const calc = computeStarPlayerRuns(baseRunsForCalc, overthrowRuns);
-          effectiveBatRuns = calc.effectiveBatRuns;
-          totalBallRuns = calc.totalRuns + (isNoBall ? 1 : 0);
-        }
+
 
         const newRuns = prev.runs + totalBallRuns;
         const countsAsTeamWicket = isWicket && !isRetiredHurt;
@@ -369,6 +387,8 @@ export default function App() {
             dismissalText = `6 & OUT b ${prev.bowler.name}`;
           } else if (effectiveWicketKind === 'RETIRED_HURT') {
             dismissalText = 'retired hurt';
+          } else {
+            dismissalText = 'out';
           }
         }
 
@@ -381,7 +401,7 @@ export default function App() {
           label =
             effectiveWicketKind === 'SIX_OUT'
               ? '6-OUT'
-              : effectiveWicketKind === 'RUN_OUT' && baseRunsForCalc > 0
+              : baseRunsForCalc > 0
               ? `W+${baseRunsForCalc}`
               : isWide
               ? 'WD+W'
@@ -401,7 +421,7 @@ export default function App() {
           label = `B+${baseRunsForCalc}`;
           ballType = 'wide';
         } else if (isStarActive && baseRunsForCalc > 0) {
-          label = `${effectiveBatRuns}★`;
+          label = `${effectiveBatRuns}`;
           ballType = 'four';
         } else if (effectiveBatRuns === 4) {
           label = '4';
@@ -438,7 +458,7 @@ export default function App() {
           commentary,
         };
 
-        if (baseRunsForCalc % 2 === 1) {
+        if (!isWicket && baseRunsForCalc % 2 === 1) {
           const temp = updatedStriker;
           updatedStriker = updatedNonStriker;
           updatedNonStriker = temp;
@@ -566,7 +586,7 @@ export default function App() {
         } else if (effectiveBatRuns === 4) {
           activeBanner = {
             id: Date.now(),
-            title: isStarActive ? 'STAR PLAYER 4!' : 'BOUNDARY FOUR!',
+            title: 'BOUNDARY FOUR!',
             subtitle: `${prev.striker.name} (+${effectiveBatRuns} runs)`,
             theme: 'four',
           };
@@ -575,8 +595,20 @@ export default function App() {
         if (isFirstInningsComplete) {
           // Do not auto-open modal so scorer can Undo (Z) if needed; activate "Start 2nd Innings" button instead.
         } else if (!matchResult && isWicket && newWickets < 10) {
+          const postOverStriker = updatedStriker;
+          const postOverNonStriker = updatedNonStriker;
+          const effectiveReplacedSlot = isOverComplete
+            ? (outBatterRole === 'striker' ? 'nonStriker' : 'striker')
+            : outBatterRole;
+
           const teamSquad = TOURNAMENT_TEAMS[prev.battingTeam]?.players || [];
-          const unavailable = new Set([...dismissedBatters, updatedStriker.name, updatedNonStriker.name]);
+          const unavailable = new Set([
+            ...dismissedBatters,
+            ...(prev.retiredHurtBatters || []),
+            postOverStriker.name,
+            postOverNonStriker.name,
+            outBatterObj.name,
+          ]);
           const firstAvail =
             teamSquad.find((p) => !unavailable.has(p.name))?.name ||
             (newWickets >= 9 ? (prev.retiredStarPlayers || [])[0] || '' : '');
@@ -594,7 +626,8 @@ export default function App() {
             setPendingActionModal({
               type: 'select_new_batter',
               reason: dismissalText || effectiveWicketKind,
-              replacedSlot: outBatterRole,
+              replacedSlot: effectiveReplacedSlot,
+              outBatterName: outBatterObj.name,
               isOverComplete,
             });
           }, 120);
@@ -747,22 +780,14 @@ export default function App() {
     const onKey = (e) => {
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || isSetupOpen || pendingActionModal) return;
       const k = e.key.toLowerCase();
-      if (['0', '1', '2', '3', '4'].includes(k)) {
+      if (['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(k)) {
         e.preventDefault();
-        const runs = parseInt(k, 10);
-        if (matchState.starPlayer && matchState.striker.name === matchState.starPlayer && !matchState.starPlayerRetired && runs > 0) {
-          setPendingActionModal({ type: 'star_overthrow', runsScored: runs });
-          setOverthrowRunsInput(0);
-        } else {
-          recordBall({ runsScored: runs });
-        }
-      } else if (k === '6') {
-        e.preventDefault();
-        recordBall({ runsScored: 6, isWicket: true, wicketKind: 'SIX_OUT', outBatterRole: 'striker' });
+        recordBall({ runsScored: parseInt(k, 10) });
       } else if (k === 'w') {
         e.preventDefault();
         const bowlSquad = TOURNAMENT_TEAMS[matchState.bowlingTeam]?.players || [];
         setWicketMode('BOWLED');
+        setRunOutRuns(0);
         setWicketFielder(bowlSquad[0]?.name || '');
         setRunOutRuns(0);
         setRunOutTarget('striker');
@@ -931,7 +956,6 @@ export default function App() {
           </button>
 
           <button
-            disabled={isMatchOverHeader}
             onClick={performCurrentMatchReset}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold text-xs border border-amber-500/40 cursor-pointer"
           >
@@ -978,23 +1002,13 @@ export default function App() {
             showToast('Last ball undone');
           }}
           onRunClick={(runs) => {
-            if (runs === 6) {
-              recordBall({ runsScored: 6, isWicket: true, wicketKind: 'SIX_OUT', outBatterRole: 'striker' });
-              return;
-            }
-            if (isLeagueStageFlag && matchState.starPlayer && matchState.striker.name === matchState.starPlayer && !matchState.starPlayerRetired && runs > 0) {
-              setPendingActionModal({ type: 'star_overthrow', runsScored: runs });
-              setOverthrowRunsInput(0);
-            } else {
-              recordBall({ runsScored: runs });
-            }
+            recordBall({ runsScored: runs });
           }}
-          onOpenExtra={(extraType, initialVal) => {
-            setExtraRunsInput(initialVal);
-            setExtraDismissalType('NONE');
-            setExtraOutTarget('striker');
-            setExtraFielder(bowlingSquad[0]?.name || '');
-            setPendingActionModal({ type: 'extra_runs', extraType });
+          onOpenExtra={(extraType, runs = 0) => {
+            recordBall({
+              runsScored: Math.max(0, parseInt(runs, 10) || 0),
+              extraType,
+            });
           }}
           tournament={tournament}
           onOpenTeamOrder={() => setIsLotteryOpen(true)}
@@ -1002,12 +1016,11 @@ export default function App() {
           onOpenSetup={() => setIsSetupOpen(true)}
           onStartNextInnings={openStartNextInningsModal}
           onOpenNextScheduledMatch={openNextScheduledMatch}
-          onOpenWicket={() => {
-            setWicketMode('BOWLED');
-            setWicketFielder(bowlingSquad[0]?.name || '');
-            setRunOutRuns(0);
-            setRunOutTarget('striker');
-            setPendingActionModal({ type: 'wicket_options' });
+          onOpenWicket={(_mode = 'OUT', initialRuns = 0) => {
+            setPendingActionModal({
+              type: 'wicket_options',
+              outRuns: Math.max(0, parseInt(initialRuns, 10) || 0),
+            });
           }}
         />
       )}
@@ -1039,51 +1052,13 @@ export default function App() {
       )}
 
 
-      {/* Star Player Overthrow Prompt */}
-      {pendingActionModal?.type === 'star_overthrow' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
-            <h3 className="text-lg font-black text-amber-400">
-              Star Player Hit {pendingActionModal.runsScored} (Doubled to {Math.min(4, pendingActionModal.runsScored * 2)})
-            </h3>
-            <p className="text-xs text-slate-400">Add optional overthrow runs (not doubled):</p>
-            <input
-              type="number"
-              min="0"
-              max="4"
-              value={overthrowRunsInput}
-              onChange={(e) => setOverthrowRunsInput(parseInt(e.target.value, 10) || 0)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={() => {
-                  recordBall({ runsScored: pendingActionModal.runsScored, overthrowRuns: overthrowRunsInput });
-                  setPendingActionModal(null);
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-sm cursor-pointer"
-              >
-                Confirm
-              </button>
-              <button
-                onClick={() => setPendingActionModal(null)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Extra Combos Modal: Wide, No Ball, Bye + Optional Wicket (Run Out / Stumped) */}
       {pendingActionModal?.type === 'extra_runs' && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const minVal = pendingActionModal.extraType === 'bye' ? 1 : 0;
-              const safeRuns = Math.max(minVal, Math.min(4, parseInt(extraRunsInput, 10) || 0));
+              const safeRuns = Math.max(0, Math.min(10, parseInt(extraRunsInput, 10) || 0));
               const hasWicket = extraDismissalType !== 'NONE';
               recordBall({
                 runsScored: safeRuns,
@@ -1112,13 +1087,13 @@ export default function App() {
 
             <div>
               <label className="text-xs font-bold text-slate-400 block mb-1">
-                {pendingActionModal.extraType === 'bye' ? 'Bye Runs (1–4)' : 'Additional Runs (0–4)'}
+                {pendingActionModal.extraType === 'bye' ? 'Bye Runs (0–10)' : 'Additional Runs (0–10)'}
               </label>
               <input
                 type="number"
                 autoFocus
-                min={pendingActionModal.extraType === 'bye' ? 1 : 0}
-                max="4"
+                min="0"
+                max="10"
                 value={extraRunsInput}
                 onChange={(e) => setExtraRunsInput(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-2xl font-black text-white text-center"
@@ -1207,156 +1182,54 @@ export default function App() {
         </div>
       )}
 
-      {/* Wicket Modal: Bowled, Caught, Run Out, Stumped, Retired Hurt */}
+      {/* Simple OUT Modal: Just Ask Who Got Out */}
       {pendingActionModal?.type === 'wicket_options' && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-black text-rose-400 uppercase">Dismissal / Retired Hurt</h3>
-              <button onClick={() => setPendingActionModal(null)} className="text-slate-400 hover:text-white cursor-pointer">
+              <h3 className="text-lg font-black text-rose-400 uppercase">
+                Who Got Out?{pendingActionModal.outRuns > 0 ? ` (+${pendingActionModal.outRuns} run${pendingActionModal.outRuns === 1 ? '' : 's'})` : ''}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPendingActionModal(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-              {[
-                { id: 'BOWLED', label: '1. Bowled' },
-                { id: 'CAUGHT', label: '2. Caught' },
-                { id: 'RUN_OUT', label: '3. Run Out' },
-                { id: 'STUMPED', label: '4. Stumped' },
-                { id: 'SIX_OUT', label: '5. Six Out (6 & OUT)' },
-                { id: 'RETIRED_HURT', label: '6. Retired Hurt' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  onClick={() => setWicketMode(opt.id)}
-                  className={`p-3 rounded-xl border text-left cursor-pointer ${
-                    wicketMode === opt.id
-                      ? 'bg-rose-600 border-rose-400 text-white'
-                      : 'bg-slate-950 border-slate-800 text-slate-300'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="grid grid-cols-1 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  recordBall({
+                    runsScored: pendingActionModal.outRuns || 0,
+                    isWicket: true,
+                    wicketKind: 'OUT',
+                    outBatterRole: 'striker',
+                  });
+                  setPendingActionModal(null);
+                }}
+                className="w-full py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer"
+              >
+                {matchState.striker.name} (Striker)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  recordBall({
+                    runsScored: pendingActionModal.outRuns || 0,
+                    isWicket: true,
+                    wicketKind: 'OUT',
+                    outBatterRole: 'nonStriker',
+                  });
+                  setPendingActionModal(null);
+                }}
+                className="w-full py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer"
+              >
+                {matchState.nonStriker.name} (Non-Striker)
+              </button>
             </div>
-
-            {wicketMode === 'BOWLED' && (
-              <div className="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">
-                Bowled by: <b className="text-amber-400">{matchState.bowler.name}</b>
-              </div>
-            )}
-
-            {wicketMode === 'CAUGHT' && (
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                <label className="text-xs font-bold text-slate-400 block">
-                  Caught By (Bowler: {matchState.bowler.name})
-                </label>
-                <select
-                  value={wicketFielder}
-                  onChange={(e) => setWicketFielder(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
-                >
-                  {bowlingSquad.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {wicketMode === 'STUMPED' && (
-              <div className="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">
-                Stumped off bowler: <b className="text-amber-400">{matchState.bowler.name}</b>
-              </div>
-            )}
-
-            {wicketMode === 'SIX_OUT' && (
-              <div className="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">
-                6 &amp; OUT credited to bowler: <b className="text-amber-400">{matchState.bowler.name}</b>
-              </div>
-            )}
-
-            {wicketMode === 'RUN_OUT' && (
-              <div className="space-y-3 pt-2 border-t border-slate-800">
-                <div>
-                  <label className="text-xs font-bold text-slate-400 block mb-1">Run Out By</label>
-                  <select
-                    value={wicketFielder}
-                    onChange={(e) => setWicketFielder(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
-                  >
-                    {bowlingSquad.map((p) => (
-                      <option key={p.name} value={p.name}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-400 block mb-1">
-                    Completed Runs Before Run Out (0–3)
-                  </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[0, 1, 2, 3].map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setRunOutRuns(r)}
-                        className={`py-2 rounded-xl font-black text-sm border cursor-pointer ${
-                          runOutRuns === r
-                            ? 'bg-amber-400 text-slate-950 border-amber-300'
-                            : 'bg-slate-950 border-slate-800 text-slate-300'
-                        }`}
-                      >
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setRunOutTarget('striker')}
-                    className={`p-2.5 rounded-xl border cursor-pointer ${
-                      runOutTarget === 'striker'
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
-                    }`}
-                  >
-                    Striker ({matchState.striker.name})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRunOutTarget('nonStriker')}
-                    className={`p-2.5 rounded-xl border cursor-pointer ${
-                      runOutTarget === 'nonStriker'
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
-                    }`}
-                  >
-                    Non-Striker ({matchState.nonStriker.name})
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <button
-              onClick={() => {
-                recordBall({
-                  runsScored: wicketMode === 'RUN_OUT' ? runOutRuns : 0,
-                  isWicket: true,
-                  wicketKind: wicketMode,
-                  outBatterRole: wicketMode === 'RUN_OUT' ? runOutTarget : 'striker',
-                  fielderName: wicketFielder,
-                });
-                setPendingActionModal(null);
-              }}
-              className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer"
-            >
-              Confirm & Select New Batter
-            </button>
           </div>
         </div>
       )}
@@ -1366,12 +1239,14 @@ export default function App() {
         const survivingBatterName =
           pendingActionModal.replacedSlot === 'nonStriker' ? matchState.striker.name : matchState.nonStriker.name;
         const squad = TOURNAMENT_TEAMS[matchState.battingTeam]?.players || [];
-        const availableSquad = squad.filter(
-          (p) =>
-            !matchState.dismissedBatters.includes(p.name) &&
-            p.name !== matchState.striker.name &&
-            p.name !== matchState.nonStriker.name
-        );
+        const excludedSet = new Set([
+          ...(matchState.dismissedBatters || []),
+          ...(matchState.retiredHurtBatters || []),
+          matchState.striker?.name,
+          matchState.nonStriker?.name,
+          pendingActionModal.outBatterName,
+        ].filter(Boolean));
+        const availableSquad = squad.filter((p) => !excludedSet.has(p.name));
         const returningStars =
           matchState.wickets >= 9
             ? (matchState.retiredStarPlayers || []).filter(
@@ -1403,30 +1278,7 @@ export default function App() {
                   </option>
                 ))}
               </select>
-              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setIncomingStrikeChoice('incoming')}
-                  className={`p-2.5 rounded-xl border text-left cursor-pointer ${
-                    incomingStrikeChoice === 'incoming'
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                      : 'bg-slate-950 border-slate-800 text-slate-300'
-                  }`}
-                >
-                  New Batter ({nextPlayerInput || 'Incoming'}) *
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIncomingStrikeChoice('existing')}
-                  className={`p-2.5 rounded-xl border text-left cursor-pointer ${
-                    incomingStrikeChoice === 'existing'
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                      : 'bg-slate-950 border-slate-800 text-slate-300'
-                  }`}
-                >
-                  Existing ({survivingBatterName}) *
-                </button>
-              </div>
+
               {pendingActionModal.isOverComplete && (
                 <select
                   value={nextBowlerInput}
@@ -1445,10 +1297,9 @@ export default function App() {
                   if (!nextPlayerInput) return;
                   commitMatchUpdate((prev) => {
                     const newBatterObj = { name: nextPlayerInput, runs: 0, balls: 0, fours: 0, sixes: 0 };
-                    const survivingBatterObj =
-                      pendingActionModal.replacedSlot === 'nonStriker' ? prev.striker : prev.nonStriker;
-                    const finalStriker = incomingStrikeChoice === 'incoming' ? newBatterObj : survivingBatterObj;
-                    const finalNonStriker = incomingStrikeChoice === 'incoming' ? survivingBatterObj : newBatterObj;
+                    const replacedIsNonStriker = pendingActionModal.replacedSlot === 'nonStriker';
+                    const finalStriker = replacedIsNonStriker ? prev.striker : newBatterObj;
+                    const finalNonStriker = replacedIsNonStriker ? newBatterObj : prev.nonStriker;
                     const nextBowler =
                       pendingActionModal.isOverComplete && nextBowlerInput
                         ? {
@@ -1505,65 +1356,38 @@ export default function App() {
                   Target: {pendingActionModal.target} runs in {matchState.totalOvers} overs
                 </p>
               </div>
-              {matchState.stage === 'LEAGUE' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-400 block mb-1">Striker ({nextBatTeam})</label>
                   <select
-                    value={innings2StarPlayer}
-                    onChange={(e) => {
-                      setInnings2StarPlayer(e.target.value);
-                      if (e.target.value) setInnings2Striker(e.target.value);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                    value={innings2Striker}
+                    onChange={(e) => setInnings2Striker(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
                   >
-                    <option value="">Select Star Player ({nextBatTeam})</option>
                     {nextBatSquad.map((p) => (
-                      <option key={p.name} value={p.name} disabled={usedStarsForBatTeam.includes(p.name)}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={innings2RotatingOpener}
-                    onChange={(e) => {
-                      setInnings2RotatingOpener(e.target.value);
-                      if (e.target.value) setInnings2NonStriker(e.target.value);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
-                  >
-                    <option value="">Select Rotating Opener</option>
-                    {nextBatSquad.map((p) => (
-                      <option key={p.name} value={p.name} disabled={usedRotForBatTeam.includes(p.name)}>
+                      <option key={p.name} value={p.name}>
                         {p.name}
                       </option>
                     ))}
                   </select>
                 </div>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <select
-                  value={innings2Striker}
-                  onChange={(e) => setInnings2Striker(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
-                >
-                  {nextBatSquad.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={innings2NonStriker}
-                  onChange={(e) => setInnings2NonStriker(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
-                >
-                  {nextBatSquad.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <div>
+                  <label className="text-xs font-bold text-slate-400 block mb-1">Non-Striker ({nextBatTeam})</label>
+                  <select
+                    value={innings2NonStriker}
+                    onChange={(e) => setInnings2NonStriker(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
+                  >
+                    {nextBatSquad.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div>
+                <label className="text-xs font-bold text-slate-400 block mb-1">Opening Bowler ({nextBowlTeam})</label>
                 <select
                   value={innings2Bowler}
                   onChange={(e) => setInnings2Bowler(e.target.value)}
@@ -1575,7 +1399,6 @@ export default function App() {
                     </option>
                   ))}
                 </select>
-
               </div>
               <button
                 onClick={() => {
