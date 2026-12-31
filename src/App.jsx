@@ -1665,7 +1665,55 @@ export default function App() {
 
       {pendingActionModal?.type === 'over_complete' && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y      {isLotteryOpen && (
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-amber-400">Over Complete — Select Next Bowler</h3>
+              <button
+                type="button"
+                onClick={() => setPendingActionModal(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <select
+              value={nextBowlerInput}
+              onChange={(e) => setNextBowlerInput(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
+            >
+              {allowedBowlers.map((b) => (
+                <option key={b.name} value={b.name}>
+                  {b.name} ({b.role}) — {formatOvers(matchState.bowlerOversMap[b.name] || 0)} ov
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                if (!nextBowlerInput) return;
+                commitMatchUpdate(
+                  (prev) => ({
+                    ...prev,
+                    bowler: {
+                      name: nextBowlerInput,
+                      legalBalls: prev.bowlerOversMap[nextBowlerInput] || 0,
+                      runs: prev.bowlingScorecard?.[nextBowlerInput]?.runs || 0,
+                      wickets: prev.bowlingScorecard?.[nextBowlerInput]?.wickets || 0,
+                    },
+                  }),
+                  false
+                );
+                setPendingActionModal(null);
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer"
+            >
+              Start Next Over
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isLotteryOpen && (
         <TeamOrderModal
           mode="league"
           seedOrder={tournament.seedOrder}
