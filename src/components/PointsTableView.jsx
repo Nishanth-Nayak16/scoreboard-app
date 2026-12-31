@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function PointsTableView({ tournament, onUpdateRankOverride }) {
+export default function PointsTableView({ tournament, currentMatch, onUpdateRankOverride }) {
   const sortedStandings = Object.values(tournament.standings).sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
     return b.won - a.won;
@@ -10,6 +10,17 @@ export default function PointsTableView({ tournament, onUpdateRankOverride }) {
 
   return (
     <main className="flex-1 max-w-5xl w-full mx-auto p-6 space-y-6">
+      {currentMatch?.matchStarted && !currentMatch?.matchResult && (
+        <div className="bg-amber-500/15 border border-amber-400/50 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-black text-amber-300">
+            Match #{currentMatch.matchNumber} ({currentMatch.stage || 'LEAGUE'}) — {currentMatch.battingTeam} vs {currentMatch.bowlingTeam}: Match in Progress
+          </div>
+          <div className="text-xs font-bold text-slate-300">
+            {currentMatch.runs}/{currentMatch.wickets} ({Math.floor(currentMatch.legalBalls / 6)}.{currentMatch.legalBalls % 6} ov)
+          </div>
+        </div>
+      )}
+
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <h2 className="text-lg font-black text-white mb-4">
           League Standings (2 Pts Win • Tie-Breaker by Draw / Super Over)

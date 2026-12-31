@@ -17,6 +17,7 @@ import {
 import ScorerDeskView from './components/ScorerDeskView';
 import ScorecardView from './components/ScorecardView';
 import PointsTableView from './components/PointsTableView';
+import SquadsView from './components/SquadsView';
 import BigScreenDisplay from './components/BigScreenDisplay';
 import SetupNextMatchModal from './components/SetupNextMatchModal';
 import TeamOrderModal from './components/TeamOrderModal';
@@ -857,6 +858,8 @@ export default function App() {
     setIsPlayoffOrderOpen(true);
   };
 
+  const isMatchOverHeader = Boolean(matchState.matchStarted && matchState.matchResult);
+
   if (viewMode === 'screen') {
     return <BigScreenDisplay match={matchState} isPowerPlay={isPowerPlay} onExitToScorer={() => setViewMode('scorer')} />;
   }
@@ -887,6 +890,7 @@ export default function App() {
               { id: 'scorer', label: 'Scorer' },
               { id: 'scorecard', label: 'Scorecard' },
               { id: 'points', label: 'Points Table' },
+              { id: 'squads', label: 'Teams / Players' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -901,6 +905,7 @@ export default function App() {
           </div>
 
           <button
+            disabled={isMatchOverHeader}
             onClick={() => setViewMode('screen')}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
           >
@@ -909,6 +914,7 @@ export default function App() {
           </button>
 
           <button
+            disabled={isMatchOverHeader}
             onClick={() => setIsLotteryOpen(true)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-bold text-xs border border-indigo-500/40 cursor-pointer"
           >
@@ -925,6 +931,7 @@ export default function App() {
           </button>
 
           <button
+            disabled={isMatchOverHeader}
             onClick={performCurrentMatchReset}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold text-xs border border-amber-500/40 cursor-pointer"
           >
@@ -933,6 +940,7 @@ export default function App() {
           </button>
 
           <button
+            disabled={isMatchOverHeader}
             onClick={() => performHardResetAndSetup(null, false)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 font-bold text-xs border border-rose-500/40 cursor-pointer"
           >
@@ -1012,6 +1020,8 @@ export default function App() {
           onChangeInningsView={setScorecardInningsView}
         />
       )}
+
+      {activeTab === 'squads' && <SquadsView />}
 
       {activeTab === 'points' && (
         <PointsTableView

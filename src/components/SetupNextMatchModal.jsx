@@ -53,9 +53,7 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
         : 'QUALIFIER_1'
       : match.stage || 'LEAGUE';
 
-  const defaultMatchNo = match.matchStarted
-    ? (match.matchNumber || 0) + 1
-    : tournament?.nextScheduledMatch?.matchNumber || 1;
+  const defaultMatchNo = match.matchNumber || tournament?.nextScheduledMatch?.matchNumber || 1;
 
   const initialMatchup = getMatchupTeams(tournament, defaultStage, defaultMatchNo);
 

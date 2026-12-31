@@ -229,7 +229,8 @@ export default function ScorerDeskView({
               </div>
             </div>
             <button
-              onClick={onOpenChangeBowler}
+              disabled={isMatchOver}
+                onClick={onOpenChangeBowler}
               className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
             >
               Change Bowler
@@ -247,6 +248,7 @@ export default function ScorerDeskView({
             </span>
             <div className="flex gap-2">
               <button
+                disabled={isMatchOver}
                 onClick={onSwapStrike}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
               >
@@ -254,6 +256,7 @@ export default function ScorerDeskView({
               </button>
               <button
                 disabled={history.length === 0}
+                disabled={isMatchOver || history.length === 0}
                 onClick={onUndo}
                 className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-xs font-bold text-amber-300 border border-amber-500/40 cursor-pointer"
               >
@@ -266,8 +269,9 @@ export default function ScorerDeskView({
             {[0, 1, 2, 3, 4].map((runs) => (
               <button
                 key={runs}
+                disabled={isMatchOver}
                 onClick={() => onRunClick(runs)}
-                className={`h-20 rounded-2xl font-black text-3xl border transition-transform active:scale-95 cursor-pointer ${
+                className={`h-20 rounded-2xl font-black text-3xl border transition-transform active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                   runs === 4
                     ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-300'
                     : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-800'
@@ -298,6 +302,7 @@ export default function ScorerDeskView({
               BYE
             </button>
             <button
+              disabled={isMatchOver}
               onClick={onOpenWicket}
               className="py-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer"
             >
