@@ -530,10 +530,6 @@ export default function App() {
             setInnings2Striker(nextBatSquad[0]?.name || '');
             setInnings2NonStriker(nextBatSquad[1]?.name || '');
             setInnings2Bowler(nextBowlAllowed[0]?.name || '');
-              nextBowlSquad.find((p) => p.name !== (nextBowlAllowed[0]?.name || ''))?.name ||
-                nextBowlSquad[0]?.name ||
-                ''
-            );
             setInnings2StarPlayer('');
             setInnings2RotatingOpener('');
             setPendingActionModal({
