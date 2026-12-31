@@ -7,8 +7,10 @@ export default function PointsTableView({ tournament, onUpdateRankOverride }) {
     return b.runsFor - a.runsFor;
   });
 
+  const matches = tournament.completedMatches || [];
+
   return (
-    <main className="flex-1 max-w-5xl w-full mx-auto p-6 space-y-5">
+    <main className="flex-1 max-w-5xl w-full mx-auto p-6 space-y-6">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <h2 className="text-lg font-black text-white mb-4">
           League Standings (2 Pts Win • Tie-Breaker / Lot Override)
@@ -58,6 +60,35 @@ export default function PointsTableView({ tournament, onUpdateRankOverride }) {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+        <h3 className="text-base font-black text-emerald-400 uppercase">
+          Match History ({matches.length})
+        </h3>
+        {matches.length === 0 ? (
+          <p className="text-xs text-slate-500">No completed matches recorded yet.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {[...matches].reverse().map((m, i) => (
+              <div
+                key={`${m.matchNo}-${i}`}
+                className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"
+              >
+                <div>
+                  <span className="text-xs font-black text-amber-400 uppercase mr-2">
+                    {m.stage || 'LEAGUE'} #{m.matchNo}
+                  </span>
+                  <span className="font-bold text-white">
+                    {m.battingTeam} vs {m.bowlingTeam}
+                  </span>
+                  <span className="ml-2 text-xs text-slate-400">({m.score})</span>
+                </div>
+                <div className="font-black text-emerald-400">{m.resultSummary}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </main>
   );

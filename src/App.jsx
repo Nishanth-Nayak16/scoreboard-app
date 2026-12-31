@@ -17,7 +17,6 @@ import {
 import ScorerDeskView from './components/ScorerDeskView';
 import ScorecardView from './components/ScorecardView';
 import PointsTableView from './components/PointsTableView';
-import RulesBracketView from './components/RulesBracketView';
 import BigScreenDisplay from './components/BigScreenDisplay';
 import SetupNextMatchModal from './components/SetupNextMatchModal';
 import TeamOrderModal from './components/TeamOrderModal';
@@ -206,6 +205,10 @@ export default function App() {
       if (!matchState.matchStarted) {
         setIsSetupOpen(true);
         showToast('Setup and start the match first.');
+        return;
+      }
+      if (matchState.innings === 1 && matchState.inningsBreakReady) {
+        showToast('1st innings complete — Undo (Z) to edit last ball or click "Start 2nd Innings".');
         return;
       }
       if (matchState.matchResult) {
@@ -521,26 +524,7 @@ export default function App() {
         }
 
         if (isFirstInningsComplete) {
-          const nextBatTeam = prev.bowlingTeam;
-          const nextBowlTeam = prev.battingTeam;
-          const nextBatSquad = TOURNAMENT_TEAMS[nextBatTeam]?.players || [];
-          const nextBowlAllowed = getAllowedBowlers(nextBowlTeam);
-
-          setTimeout(() => {
-            setInnings2Striker(nextBatSquad[0]?.name || '');
-            setInnings2NonStriker(nextBatSquad[1]?.name || '');
-            setInnings2Bowler(nextBowlAllowed[0]?.name || '');
-            setInnings2StarPlayer('');
-            setInnings2RotatingOpener('');
-            setPendingActionModal({
-              type: 'innings_break',
-              firstInningsTeam: prev.battingTeam,
-              firstInningsScore: `${newRuns}/${newWickets}`,
-              target: newRuns + 1,
-              nextBattingTeam: nextBatTeam,
-              nextBowlingTeam: nextBowlTeam,
-            });
-          }, 150);
+          // Do not auto-open modal so scorer can Undo (Z) if needed; activate "Start 2nd Innings" button instead.
         } else if (!matchResult && isWicket && newWickets < 10) {
           const teamSquad = TOURNAMENT_TEAMS[prev.battingTeam]?.players || [];
           const unavailable = new Set([...dismissedBatters, updatedStriker.name, updatedNonStriker.name]);
@@ -591,6 +575,15 @@ export default function App() {
           currentOverBalls: finalCurrentOver,
           recentOversSummary: finalRecentOvers,
           starPlayerEverBatted: prev.starPlayerEverBatted || isStarActive,
+          inningsBreakReady: isFirstInningsComplete
+            ? {
+                firstInningsTeam: prev.battingTeam,
+                firstInningsScore: `${newRuns}/${newWickets}`,
+                target: newRuns + 1,
+                nextBattingTeam: prev.bowlingTeam,
+                nextBowlingTeam: prev.battingTeam,
+              }
+            : null,
           matchResult,
           activeBanner,
         };
@@ -632,19 +625,23 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!matchState.matchResult || matchState.matchResult.winner === 'TIE' || matchState.stage !== 'LEAGUE') return;
-    const matchKey = `${matchState.matchNumber}_${matchState.battingTeam}_${matchState.bowlingTeam}_${matchState.matchResult.summary}`;
+    if (!matchState.matchResult) return;
+    const matchKey = `${matchState.stage}_${matchState.matchNumber}_${matchState.battingTeam}_${matchState.bowlingTeam}_${matchState.matchResult.summary}`;
     if (autoPointsAwardedRef.current === matchKey) return;
     autoPointsAwardedRef.current = matchKey;
 
+    const isLeague = matchState.stage === 'LEAGUE';
     const winnerCode = matchState.matchResult.winner;
-    const loserCode = winnerCode === matchState.battingTeam ? matchState.bowlingTeam : matchState.battingTeam;
+    const loserCode =
+      winnerCode === matchState.battingTeam ? matchState.bowlingTeam : matchState.battingTeam;
+
     const nextT = {
       ...tournament,
       standings: { ...tournament.standings },
       completedMatches: [
-        ...tournament.completedMatches,
+        ...(tournament.completedMatches || []),
         {
+          stage: matchState.stage,
           matchNo: matchState.matchNumber,
           battingTeam: matchState.battingTeam,
           bowlingTeam: matchState.bowlingTeam,
@@ -655,21 +652,23 @@ export default function App() {
       ],
     };
 
-    const w = { ...nextT.standings[winnerCode] };
-    const l = { ...nextT.standings[loserCode] };
-    w.played += 1;
-    w.won += 1;
-    w.points += 2;
-    w.runsFor += matchState.runs;
-    w.ballsBowled += matchState.legalBalls;
-    l.played += 1;
-    l.lost += 1;
-    l.runsAgainst += matchState.runs;
-    l.ballsFaced += matchState.legalBalls;
-    nextT.standings[winnerCode] = w;
-    nextT.standings[loserCode] = l;
+    if (isLeague && winnerCode !== 'TIE') {
+      const w = { ...nextT.standings[winnerCode] };
+      const l = { ...nextT.standings[loserCode] };
+      w.played += 1;
+      w.won += 1;
+      w.points += 2;
+      w.runsFor += matchState.runs;
+      w.ballsBowled += matchState.legalBalls;
+      l.played += 1;
+      l.lost += 1;
+      l.runsAgainst += matchState.runs;
+      l.ballsFaced += matchState.legalBalls;
+      nextT.standings[winnerCode] = w;
+      nextT.standings[loserCode] = l;
+      showToast(`${matchState.matchResult.summary} (+2 pts added to ${winnerCode})`);
+    }
     persistTournament(nextT);
-    showToast(`${matchState.matchResult.summary} (+2 pts added to ${winnerCode})`);
   }, [matchState, tournament, persistTournament, showToast]);
 
   useEffect(() => {
@@ -727,6 +726,22 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [viewMode, isSetupOpen, pendingActionModal, matchState, history, recordBall, commitMatchUpdate, showToast]);
 
+  const openStartNextInningsModal = () => {
+    const info = matchState.inningsBreakReady;
+    if (!info) return;
+    const nextBatSquad = TOURNAMENT_TEAMS[info.nextBattingTeam]?.players || [];
+    const nextBowlAllowed = getAllowedBowlers(info.nextBowlingTeam);
+    setInnings2Striker(nextBatSquad[0]?.name || '');
+    setInnings2NonStriker(nextBatSquad[1]?.name || '');
+    setInnings2Bowler(nextBowlAllowed[0]?.name || '');
+    setInnings2StarPlayer('');
+    setInnings2RotatingOpener('');
+    setPendingActionModal({
+      type: 'innings_break',
+      ...info,
+    });
+  };
+
   if (viewMode === 'screen') {
     return <BigScreenDisplay match={matchState} isPowerPlay={isPowerPlay} onExitToScorer={() => setViewMode('scorer')} />;
   }
@@ -757,7 +772,6 @@ export default function App() {
               { id: 'scorer', label: 'Scorer' },
               { id: 'scorecard', label: 'Scorecard' },
               { id: 'points', label: 'Points Table' },
-              { id: 'rules', label: 'Rules & Bracket' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -851,6 +865,7 @@ export default function App() {
             setPendingActionModal({ type: 'extra_runs', extraType });
           }}
           onOpenSetup={() => setIsSetupOpen(true)}
+          onStartNextInnings={openStartNextInningsModal}
           onOpenWicket={() => {
             setWicketMode('BOWLED');
             setWicketFielder(bowlingSquad[0]?.name || '');
@@ -885,12 +900,11 @@ export default function App() {
         />
       )}
 
-      {activeTab === 'rules' && <RulesBracketView />}
 
       {/* Star Player Overthrow Prompt */}
       {pendingActionModal?.type === 'star_overthrow' && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 space-y-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
             <h3 className="text-lg font-black text-amber-400">
               Star Player Hit {pendingActionModal.runsScored} (Doubled to {Math.min(4, pendingActionModal.runsScored * 2)})
             </h3>
@@ -943,7 +957,7 @@ export default function App() {
               });
               setPendingActionModal(null);
             }}
-            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4"
+            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-white uppercase">
@@ -1058,7 +1072,7 @@ export default function App() {
       {/* Wicket Modal: Bowled, Caught, Run Out, Stumped, Retired Hurt */}
       {pendingActionModal?.type === 'wicket_options' && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-rose-400 uppercase">Dismissal / Retired Hurt</h3>
               <button onClick={() => setPendingActionModal(null)} className="text-slate-400 hover:text-white cursor-pointer">
@@ -1230,7 +1244,7 @@ export default function App() {
 
         return (
           <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
               <h3 className="text-lg font-black text-emerald-400">
                 Select Incoming Batter ({matchState.battingTeam})
               </h3>
@@ -1341,7 +1355,7 @@ export default function App() {
 
         return (
           <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-amber-400/50 rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <div className="bg-slate-900 border border-amber-400/50 rounded-2xl max-w-3xl w-full p-6 space-y-4">
               <div className="border-b border-slate-800 pb-3">
                 <div className="text-xs font-black uppercase text-amber-400">
                   1st Innings Complete ({pendingActionModal.firstInningsTeam}: {pendingActionModal.firstInningsScore})
@@ -1489,6 +1503,7 @@ export default function App() {
                         { name: innings2NonStriker, runs: 0, balls: 0, fours: 0, status: 'not out' },
                       ],
                       bowlingScorecard: { [innings2Bowler]: { name: innings2Bowler, legalBalls: 0, runs: 0, wickets: 0 } },
+                      inningsBreakReady: null,
                       dismissedBatters: [],
                       retiredHurtBatters: [],
                       retiredStarPlayers: [],
@@ -1522,7 +1537,7 @@ export default function App() {
 
       {pendingActionModal?.type === 'over_complete' && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
             <h3 className="text-lg font-black text-amber-400">Over Complete — Select Next Bowler</h3>
             <select
               value={nextBowlerInput}
@@ -1605,10 +1620,11 @@ export default function App() {
                   [cfg.battingTeam]: [...new Set([...(nextT.usedStarPlayers[cfg.battingTeam] || []), cfg.starPlayer])],
                 };
               }
-              if (cfg.rotatingOpener) {
+              const openersToRecord = [cfg.strikerName, cfg.nonStrikerName, cfg.rotatingOpener].filter(Boolean);
+              if (openersToRecord.length > 0) {
                 nextT.usedRotatingOpeners = {
                   ...nextT.usedRotatingOpeners,
-                  [cfg.battingTeam]: [...new Set([...(nextT.usedRotatingOpeners[cfg.battingTeam] || []), cfg.rotatingOpener])],
+                  [cfg.battingTeam]: [...new Set([...(nextT.usedRotatingOpeners[cfg.battingTeam] || []), ...openersToRecord])],
                 };
               }
               persistTournament(nextT);

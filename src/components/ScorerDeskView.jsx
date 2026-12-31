@@ -17,6 +17,7 @@ export default function ScorerDeskView({
   onOpenExtra,
   onOpenWicket,
   onOpenSetup,
+  onStartNextInnings,
 }) {
   if (!matchState.matchStarted) {
     return (
@@ -78,11 +79,40 @@ export default function ScorerDeskView({
                 CRR: {calculateRunRate(matchState.runs, matchState.legalBalls)}
               </div>
             </div>
+
+              {matchState.innings === 2 && matchState.targetScore && !matchState.matchResult && (
+                <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-xs sm:text-sm font-black text-amber-300 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    NEED {Math.max(0, matchState.targetScore - matchState.runs)} RUNS IN{' '}
+                    {Math.max(0, matchState.totalOvers * 6 - matchState.legalBalls)} BALLS
+                  </span>
+                  <span className="text-emerald-300">TARGET: {matchState.targetScore}</span>
+                </div>
+              )}
           </div>
 
           {retiredStarAvailable && (
             <div className="mt-3 p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-xs font-bold text-amber-200">
               9 wickets down — Retired Star Player ({matchState.retiredStarPlayers.join(', ')}) is eligible to bat again!
+            </div>
+          )}
+
+          {matchState.innings === 1 && matchState.inningsBreakReady && (
+            <div className="mt-4 p-4 rounded-xl bg-amber-500/15 border border-amber-400/60 space-y-3">
+              <div className="text-sm font-black text-amber-300">
+                1st Innings Complete ({matchState.inningsBreakReady.firstInningsScore}) • Target:{' '}
+                {matchState.inningsBreakReady.target}
+              </div>
+              <div className="text-xs text-slate-300">
+                Need to fix the last ball? Use <b>Undo (Z)</b> before starting the next innings.
+              </div>
+              <button
+                type="button"
+                onClick={onStartNextInnings}
+                className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer shadow-lg"
+              >
+                Start 2nd Innings ({matchState.inningsBreakReady.nextBattingTeam} Batting)
+              </button>
             </div>
           )}
 
@@ -178,7 +208,7 @@ export default function ScorerDeskView({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="text-xs font-black uppercase text-rose-400">
-              Runs (6 = OUT)
+              Runs (6 &amp; OUT in Wicket / OUT)
             </span>
             <div className="flex gap-2">
               <button
@@ -197,7 +227,7 @@ export default function ScorerDeskView({
             </div>
           </div>
 
-          <div className="grid grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-5 gap-3">
             {[0, 1, 2, 3, 4].map((runs) => (
               <button
                 key={runs}
@@ -211,12 +241,6 @@ export default function ScorerDeskView({
                 {runs}
               </button>
             ))}
-            <button
-              onClick={() => onRunClick(6)}
-              className="h-20 rounded-2xl font-black text-2xl border transition-transform active:scale-95 cursor-pointer bg-rose-700 hover:bg-rose-600 text-white border-rose-400"
-            >
-              6 (OUT)
-            </button>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
@@ -247,19 +271,21 @@ export default function ScorerDeskView({
           </div>
         </div>
 
-        {/* This Over Timeline */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-          <div className="text-xs font-black uppercase text-slate-400">
-            Current Over ({currentOverNumber} of {matchState.totalOvers})
+        {/* This Over Timeline (hidden once max overs are completed) */}
+        {matchState.legalBalls < matchState.totalOvers * 6 && (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div className="text-xs font-black uppercase text-slate-400">
+              Current Over ({currentOverNumber} of {matchState.totalOvers})
+            </div>
+            <div className="flex items-center gap-2 flex-wrap min-h-[2.5rem]">
+              {matchState.currentOverBalls.length === 0 ? (
+                <span className="text-xs text-slate-500">Ready for first delivery...</span>
+              ) : (
+                matchState.currentOverBalls.map((b, i) => <BallPill key={i} ball={b} size="md" />)
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2 flex-wrap min-h-[2.5rem]">
-            {matchState.currentOverBalls.length === 0 ? (
-              <span className="text-xs text-slate-500">Ready for first delivery...</span>
-            ) : (
-              matchState.currentOverBalls.map((b, i) => <BallPill key={i} ball={b} size="md" />)
-            )}
-          </div>
-        </div>
+        )}
       </div>
     </main>
   );

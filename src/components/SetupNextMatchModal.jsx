@@ -23,7 +23,7 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <h2 className="text-lg font-black text-white">Setup Match</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
