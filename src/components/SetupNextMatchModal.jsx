@@ -7,16 +7,16 @@ import {
   getAllowedBowlers,
 } from '../data/tournamentData';
 
-const getScheduledTeamsForMatch = (tournament, stage, matchNumber) => {
-  const seed = Array.isArray(tournament?.seedOrder) && tournament.seedOrder.length === 5
-    ? tournament.seedOrder
-    : TEAM_CODES;
+const getMatchupTeams = (tournament, stage, matchNumber) => {
+  const seed =
+    Array.isArray(tournament?.seedOrder) && tournament.seedOrder.length === 5
+      ? tournament.seedOrder
+      : TEAM_CODES;
 
   if (stage === 'LEAGUE') {
     const sched = LEAGUE_SCHEDULE[(Math.max(1, matchNumber) - 1) % LEAGUE_SCHEDULE.length];
     return {
-      battingTeam: seed[sched.slotA - 1],
-      bowlingTeam: seed[sched.slotB - 1],
+      teams: [seed[sched.slotA - 1], seed[sched.slotB - 1]],
       time: sched.time,
     };
   }
@@ -27,17 +27,17 @@ const getScheduledTeamsForMatch = (tournament, stage, matchNumber) => {
       : seed.slice(0, 4);
 
   if (tournament?.playoffBracket === 'A') {
-    if (stage === 'ELIMINATOR') return { battingTeam: pOrder[2], bowlingTeam: pOrder[3], time: 'Playoff' };
-    if (stage === 'QUALIFIER_1' || stage === 'QUALIFIER_2') return { battingTeam: pOrder[1], bowlingTeam: pOrder[2], time: 'Playoff' };
-    if (stage === 'FINAL') return { battingTeam: pOrder[0], bowlingTeam: pOrder[1], time: 'Final' };
+    if (stage === 'ELIMINATOR') return { teams: [pOrder[2], pOrder[3]], time: 'Playoff' };
+    if (stage === 'QUALIFIER_1' || stage === 'QUALIFIER_2') return { teams: [pOrder[1], pOrder[2]], time: 'Playoff' };
+    if (stage === 'FINAL') return { teams: [pOrder[0], pOrder[1]], time: 'Final' };
   } else {
-    if (stage === 'QUALIFIER_1') return { battingTeam: pOrder[0], bowlingTeam: pOrder[1], time: 'Playoff' };
-    if (stage === 'ELIMINATOR') return { battingTeam: pOrder[2], bowlingTeam: pOrder[3], time: 'Playoff' };
-    if (stage === 'QUALIFIER_2') return { battingTeam: pOrder[1], bowlingTeam: pOrder[2], time: 'Playoff' };
-    if (stage === 'FINAL') return { battingTeam: pOrder[0], bowlingTeam: pOrder[2], time: 'Final' };
+    if (stage === 'QUALIFIER_1') return { teams: [pOrder[0], pOrder[1]], time: 'Playoff' };
+    if (stage === 'ELIMINATOR') return { teams: [pOrder[2], pOrder[3]], time: 'Playoff' };
+    if (stage === 'QUALIFIER_2') return { teams: [pOrder[1], pOrder[2]], time: 'Playoff' };
+    if (stage === 'FINAL') return { teams: [pOrder[0], pOrder[2]], time: 'Final' };
   }
 
-  return { battingTeam: pOrder[0], bowlingTeam: pOrder[1], time: stage };
+  return { teams: [pOrder[0], pOrder[1]], time: stage };
 };
 
 export default function SetupNextMatchModal({ match, tournament, onClose, onStartMatch }) {
@@ -57,32 +57,30 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
     ? (match.matchNumber || 0) + 1
     : tournament?.nextScheduledMatch?.matchNumber || 1;
 
-  const initialSched = getScheduledTeamsForMatch(tournament, defaultStage, defaultMatchNo);
+  const initialMatchup = getMatchupTeams(tournament, defaultStage, defaultMatchNo);
 
   const [stage, setStage] = useState(defaultStage);
   const [matchNumber, setMatchNumber] = useState(defaultMatchNo);
-  const [battingTeam, setBattingTeam] = useState(
-    tournament?.lotteryConfirmed ? initialSched.battingTeam : ''
-  );
-  const [bowlingTeam, setBowlingTeam] = useState(
-    tournament?.lotteryConfirmed ? initialSched.bowlingTeam : ''
-  );
+  const [battingTeam, setBattingTeam] = useState('');
+  const [bowlingTeam, setBowlingTeam] = useState('');
   const [totalOvers, setTotalOvers] = useState(match.totalOvers || 5);
   const [starPlayer, setStarPlayer] = useState('');
   const [rotatingOpener, setRotatingOpener] = useState('');
   const [bowlerName, setBowlerName] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  const matchup = getMatchupTeams(tournament, stage, matchNumber);
+  const pairTeams = tournament?.lotteryConfirmed ? matchup.teams : [];
+
   useEffect(() => {
-    if (!tournament?.lotteryConfirmed) return;
-    const sched = getScheduledTeamsForMatch(tournament, stage, matchNumber);
-    setBattingTeam(sched.battingTeam);
-    setBowlingTeam(sched.bowlingTeam);
-    const firstAllowed = getAllowedBowlers(sched.bowlingTeam)[0]?.name || '';
-    setBowlerName(firstAllowed);
+    // Reset toss selection whenever match/stage changes so scorer picks Batting & Bowling after toss
+    setBattingTeam('');
+    setBowlingTeam('');
+    setBowlerName('');
     setStarPlayer('');
     setRotatingOpener('');
-  }, [stage, matchNumber, tournament]);
+    setErrorMsg('');
+  }, [stage, matchNumber, tournament?.lotteryConfirmed]);
 
   const battingSquad = battingTeam ? TOURNAMENT_TEAMS[battingTeam]?.players || [] : [];
   const allowedBowlers = bowlingTeam ? getAllowedBowlers(bowlingTeam) : [];
@@ -91,17 +89,40 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
   const usedRotForBatTeam = battingTeam ? tournament.usedRotatingOpeners[battingTeam] || [] : [];
 
   const isLeague = stage === 'LEAGUE';
-  const currentSched = getScheduledTeamsForMatch(tournament, stage, matchNumber);
+
+  const handleSelectBatting = (nextBat) => {
+    setBattingTeam(nextBat);
+    setStarPlayer('');
+    setRotatingOpener('');
+    setErrorMsg('');
+    if (nextBat && pairTeams.length === 2) {
+      const other = pairTeams.find((t) => t !== nextBat) || '';
+      setBowlingTeam(other);
+      setBowlerName(other ? getAllowedBowlers(other)[0]?.name || '' : '');
+    }
+  };
+
+  const handleSelectBowling = (nextBowl) => {
+    setBowlingTeam(nextBowl);
+    setBowlerName(nextBowl ? getAllowedBowlers(nextBowl)[0]?.name || '' : '');
+    setErrorMsg('');
+    if (nextBowl && pairTeams.length === 2) {
+      const other = pairTeams.find((t) => t !== nextBowl) || '';
+      setBattingTeam(other);
+      setStarPlayer('');
+      setRotatingOpener('');
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
       <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
-            <h2 className="text-lg font-black text-white">Setup Match</h2>
-            {tournament?.lotteryConfirmed && (
+            <h2 className="text-lg font-black text-white">Setup Match (Toss &amp; Lineup)</h2>
+            {tournament?.lotteryConfirmed && pairTeams.length === 2 && (
               <p className="text-xs text-emerald-400 font-semibold">
-                Locked Order Matchup: {battingTeam} vs {bowlingTeam} ({currentSched.time})
+                Scheduled Teams: {pairTeams[0]} &amp; {pairTeams[1]} ({matchup.time}) — select who bats &amp; bowls first
               </p>
             )}
           </div>
@@ -133,7 +154,6 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
               onChange={(e) => {
                 const nextNo = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1));
                 setMatchNumber(nextNo);
-                setErrorMsg('');
               }}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
             />
@@ -142,10 +162,7 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
             <label className="text-xs font-bold text-slate-400 block mb-1">Stage</label>
             <select
               value={stage}
-              onChange={(e) => {
-                setStage(e.target.value);
-                setErrorMsg('');
-              }}
+              onChange={(e) => setStage(e.target.value)}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
             >
               <option value="LEAGUE">League</option>
@@ -157,22 +174,36 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
             </select>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-400 block mb-1">Batting Team (Locked)</label>
-            <input
-              type="text"
-              readOnly
-              value={battingTeam || 'Not set'}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-sm font-black text-emerald-400"
-            />
+            <label className="text-xs font-bold text-emerald-400 block mb-1">Batting Team (1st Inn)</label>
+            <select
+              value={battingTeam}
+              disabled={!tournament?.lotteryConfirmed}
+              onChange={(e) => handleSelectBatting(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white disabled:opacity-50"
+            >
+              <option value="">Select Batting Team</option>
+              {pairTeams.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-400 block mb-1">Bowling Team (Locked)</label>
-            <input
-              type="text"
-              readOnly
-              value={bowlingTeam || 'Not set'}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-sm font-black text-amber-400"
-            />
+            <label className="text-xs font-bold text-amber-400 block mb-1">Bowling Team (1st Inn)</label>
+            <select
+              value={bowlingTeam}
+              disabled={!tournament?.lotteryConfirmed}
+              onChange={(e) => handleSelectBowling(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white disabled:opacity-50"
+            >
+              <option value="">Select Bowling Team</option>
+              {pairTeams.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -272,8 +303,12 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
                 setErrorMsg('Set and lock Team Order (1–5) first.');
                 return;
               }
-              if (!battingTeam || !bowlingTeam || battingTeam === bowlingTeam) {
-                setErrorMsg('Invalid scheduled team order.');
+              if (!battingTeam || !bowlingTeam) {
+                setErrorMsg('Select Batting Team and Bowling Team after the toss.');
+                return;
+              }
+              if (battingTeam === bowlingTeam) {
+                setErrorMsg('Batting Team and Bowling Team must be different.');
                 return;
               }
               if (!bowlerName) {
