@@ -1,0 +1,238 @@
+import React from 'react';
+import BallPill from './BallPill';
+import { calculateRunRate, calculateStrikeRate, formatOvers } from '../data/tournamentData';
+
+export default function ScorerDeskView({
+  matchState,
+  history,
+  isLeagueStage,
+  isPowerPlay,
+  currentOverNumber,
+  maxBowlerOvers,
+  onRetireStarPlayer,
+  onOpenChangeBowler,
+  onSwapStrike,
+  onUndo,
+  onRunClick,
+  onOpenExtra,
+  onOpenWicket,
+}) {
+  const retiredStarAvailable =
+    matchState.wickets >= 9 && (matchState.retiredStarPlayers || []).length > 0;
+
+  return (
+    <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Left: Score, Power Play, Star Player, Bowler Quota */}
+      <div className="lg:col-span-5 space-y-5">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-extrabold uppercase text-emerald-400">
+              {matchState.battingTeam} vs {matchState.bowlingTeam} • WK: {matchState.wicketKeeper || '—'}
+            </span>
+            {isPowerPlay && (
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400 text-slate-950 animate-pulse">
+                OVER 3 POWER PLAY
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-baseline justify-between">
+            <div className="text-5xl font-black text-white">
+              {matchState.runs}
+              <span className="text-slate-500 mx-1">/</span>
+              <span className="text-amber-400">{matchState.wickets}</span>
+            </div>
+            <div className="text-right">
+              <div className="text-2xl font-extrabold">
+                {formatOvers(matchState.legalBalls)} / {matchState.totalOvers} ov
+              </div>
+              <div className="text-xs text-emerald-400 font-bold">
+                CRR: {calculateRunRate(matchState.runs, matchState.legalBalls)}
+              </div>
+            </div>
+          </div>
+
+          {retiredStarAvailable && (
+            <div className="mt-3 p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-xs font-bold text-amber-200">
+              9 wickets down — Retired Star Player ({matchState.retiredStarPlayers.join(', ')}) is eligible to bat again!
+            </div>
+          )}
+
+          {matchState.matchResult && (
+            <div className="mt-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/50">
+              <div className="text-sm font-black text-emerald-300">
+                🏆 {matchState.matchResult.summary}
+                {isLeagueStage && matchState.matchResult.winner !== 'TIE'
+                  ? ' • +2 Points Added'
+                  : ''}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Star Player & Crease */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase text-slate-400">
+              {isLeagueStage
+                ? `Star Player: ${matchState.starPlayer || 'None'} ${matchState.starPlayerRetired ? '(Retired)' : ''}`
+                : 'Star Player Disabled (Knockout/Super Over)'}
+            </span>
+            {isLeagueStage && matchState.starPlayer && !matchState.starPlayerRetired && (
+              <button
+                onClick={onRetireStarPlayer}
+                className="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-pointer"
+              >
+                Retire Star Player
+              </button>
+            )}
+          </div>
+
+          <div className="bg-slate-950 border-l-4 border-emerald-500 rounded-xl p-3 flex justify-between items-center">
+            <div>
+              <div className="font-bold text-white">
+                {matchState.striker.name} *
+                {isLeagueStage &&
+                  matchState.striker.name === matchState.starPlayer &&
+                  !matchState.starPlayerRetired && (
+                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black">
+                      STAR 2x (CAP 4)
+                    </span>
+                  )}
+              </div>
+              <div className="text-xs text-slate-400">
+                4s: {matchState.striker.fours} • SR:{' '}
+                {calculateStrikeRate(matchState.striker.runs, matchState.striker.balls)}
+              </div>
+            </div>
+            <div className="text-2xl font-black text-white">
+              {matchState.striker.runs}{' '}
+              <span className="text-xs text-slate-400">({matchState.striker.balls})</span>
+            </div>
+          </div>
+
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between items-center">
+            <div>
+              <div className="font-bold text-slate-200">{matchState.nonStriker.name}</div>
+              <div className="text-xs text-slate-500">
+                4s: {matchState.nonStriker.fours} • SR:{' '}
+                {calculateStrikeRate(matchState.nonStriker.runs, matchState.nonStriker.balls)}
+              </div>
+            </div>
+            <div className="text-xl font-black text-slate-200">
+              {matchState.nonStriker.runs}{' '}
+              <span className="text-xs text-slate-400">({matchState.nonStriker.balls})</span>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] uppercase font-bold text-amber-400">
+                Current Bowler (Max {maxBowlerOvers} ov)
+              </div>
+              <div className="font-bold text-white">
+                {matchState.bowler.name} — {matchState.bowler.wickets}-{matchState.bowler.runs} (
+                {formatOvers(matchState.bowler.legalBalls)} ov)
+              </div>
+            </div>
+            <button
+              onClick={onOpenChangeBowler}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+            >
+              Change Bowler
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Right: Ball-by-Ball Scoring Keypad */}
+      <div className="lg:col-span-7 space-y-5">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <span className="text-xs font-black uppercase text-rose-400">
+              Runs (6 = OUT)
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={onSwapStrike}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+              >
+                Swap Strike (S)
+              </button>
+              <button
+                disabled={history.length === 0}
+                onClick={onUndo}
+                className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-xs font-bold text-amber-300 border border-amber-500/40 cursor-pointer"
+              >
+                Undo (Z)
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-6 gap-2.5">
+            {[0, 1, 2, 3, 4].map((runs) => (
+              <button
+                key={runs}
+                onClick={() => onRunClick(runs)}
+                className={`h-20 rounded-2xl font-black text-3xl border transition-transform active:scale-95 cursor-pointer ${
+                  runs === 4
+                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-300'
+                    : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-800'
+                }`}
+              >
+                {runs}
+              </button>
+            ))}
+            <button
+              onClick={() => onRunClick(6)}
+              className="h-20 rounded-2xl font-black text-2xl border transition-transform active:scale-95 cursor-pointer bg-rose-700 hover:bg-rose-600 text-white border-rose-400"
+            >
+              6 (OUT)
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            <button
+              onClick={() => onOpenExtra('wide', 0)}
+              className="py-4 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-sm cursor-pointer"
+            >
+              WIDE
+            </button>
+            <button
+              onClick={() => onOpenExtra('noball', 0)}
+              className="py-4 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-sm cursor-pointer"
+            >
+              NO BALL
+            </button>
+            <button
+              onClick={() => onOpenExtra('bye', 1)}
+              className="py-4 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-black text-sm cursor-pointer"
+            >
+              BYE
+            </button>
+            <button
+              onClick={onOpenWicket}
+              className="py-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer"
+            >
+              WICKET / OUT (W)
+            </button>
+          </div>
+        </div>
+
+        {/* This Over Timeline */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div className="text-xs font-black uppercase text-slate-400">
+            Current Over ({currentOverNumber} of {matchState.totalOvers})
+          </div>
+          <div className="flex items-center gap-2 flex-wrap min-h-[2.5rem]">
+            {matchState.currentOverBalls.length === 0 ? (
+              <span className="text-xs text-slate-500">Ready for first delivery...</span>
+            ) : (
+              matchState.currentOverBalls.map((b, i) => <BallPill key={i} ball={b} size="md" />)
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
