@@ -1,8 +1,51 @@
 import React from 'react';
 import BallPill from './BallPill';
-import { calculateEconomy, calculateEconomy as _e, calculateRunRate, calculateStrikeRate, formatOvers } from '../data/tournamentData';
+import { calculateEconomy, calculateRunRate, calculateStrikeRate, formatOvers } from '../data/tournamentData';
 
 export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer }) {
+  if (!match.matchStarted) {
+    return (
+      <div className="min-h-screen w-full bg-[#050811] text-white flex flex-col justify-between p-8 sm:p-12 select-none relative overflow-hidden group">
+        <div className="fixed top-4 right-4 z-50 opacity-30 group-hover:opacity-100 transition-opacity">
+          <button
+            onClick={onExitToScorer}
+            className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs cursor-pointer shadow-lg"
+          >
+            Back to Scorer
+          </button>
+        </div>
+
+        <header className="border-b-2 border-slate-800 pb-5 text-center">
+          <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-wide text-white">
+            {match.tournamentName}
+          </h1>
+        </header>
+
+        <main className="my-auto flex flex-col items-center justify-center text-center space-y-6 py-12">
+          <span className="px-5 py-2 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 font-black text-lg uppercase tracking-widest animate-pulse">
+            Live Broadcast Standby
+          </span>
+          <div className="text-5xl sm:text-8xl font-black uppercase tracking-tight text-white">
+            GAME ABOUT TO START
+          </div>
+          {match.battingTeam && match.bowlingTeam ? (
+            <div className="text-3xl sm:text-5xl font-black text-emerald-400 uppercase">
+              {match.battingTeam} <span className="text-slate-500 mx-2">vs</span> {match.bowlingTeam}
+            </div>
+          ) : (
+            <p className="text-xl sm:text-2xl text-slate-400 font-bold">
+              Waiting for toss &amp; team selection...
+            </p>
+          )}
+        </main>
+
+        <footer className="border-t-2 border-slate-800 pt-4 text-center text-sm font-bold uppercase tracking-widest text-slate-500">
+          GSB Premier League Thekkatte Kumbhashi (2026-27)
+        </footer>
+      </div>
+    );
+  }
+
   const totalBalls = match.totalOvers * 6;
   const ballsLeft = Math.max(0, totalBalls - match.legalBalls);
   const runsNeeded =
@@ -11,7 +54,6 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
       : null;
 
   const bowlersArray = Object.values(match.bowlingScorecard || {});
-  const recentOvers = match.recentOversSummary || [];
 
   return (
     <div className="min-h-screen w-full bg-[#050811] text-white flex flex-col justify-between p-5 sm:p-8 select-none relative overflow-x-hidden group">
@@ -46,7 +88,7 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
             {match.tournamentName}
           </h1>
           <p className="text-base sm:text-lg font-bold text-amber-400 uppercase">
-            {match.matchTitle} • {match.battingTeam} vs {match.bowlingTeam} • Scorecard View
+            {match.matchTitle} • {match.battingTeam} vs {match.bowlingTeam}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -55,9 +97,6 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
               POWER PLAY (OVER 3)
             </span>
           )}
-          <span className="px-4 py-2 rounded-xl bg-rose-600 text-white font-black text-lg">
-            6 = OUT
-          </span>
         </div>
       </header>
 
@@ -94,16 +133,16 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
               NEED {runsNeeded} IN {ballsLeft} BALLS (TARGET {match.targetScore})
             </div>
           ) : (
-            <div className="text-xl font-bold text-slate-400">1st Innings Scorecard</div>
+            <div className="text-xl font-bold text-slate-400">1st Innings</div>
           )}
         </div>
       </section>
 
-      {/* Full Scorecard Tables: Batting & Bowling */}
+      {/* Scorecard Tables: Batting & Bowling Only */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-5">
         <div className="lg:col-span-7 bg-slate-900/90 border-2 border-slate-800 rounded-3xl p-5">
           <div className="text-sm font-black uppercase text-emerald-400 mb-3">
-            Batting Scorecard — {match.battingTeam}
+            Batting — {match.battingTeam}
           </div>
           <table className="w-full text-left text-base">
             <thead className="text-xs uppercase text-slate-400 border-b border-slate-800">
@@ -145,7 +184,7 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
 
         <div className="lg:col-span-5 bg-slate-900/90 border-2 border-slate-800 rounded-3xl p-5">
           <div className="text-sm font-black uppercase text-amber-400 mb-3">
-            Bowling Scorecard — {match.bowlingTeam}
+            Bowling — {match.bowlingTeam}
           </div>
           <table className="w-full text-left text-base">
             <thead className="text-xs uppercase text-slate-400 border-b border-slate-800">
@@ -176,25 +215,6 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
               ))}
             </tbody>
           </table>
-
-          {recentOvers.length > 0 && (
-            <div className="mt-5 pt-4 border-t border-slate-800 space-y-2">
-              <div className="text-xs font-black uppercase text-slate-400">Completed Overs</div>
-              {recentOvers.map((ov) => (
-                <div
-                  key={ov.overNum}
-                  className="flex items-center justify-between text-sm bg-slate-950/70 px-3 py-2 rounded-xl"
-                >
-                  <span className="font-bold text-slate-200">
-                    Ov {ov.overNum} ({ov.bowler || '—'})
-                  </span>
-                  <span className="font-black text-amber-300">
-                    {ov.runs} r • {ov.wickets} w
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 

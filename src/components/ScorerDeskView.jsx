@@ -16,7 +16,35 @@ export default function ScorerDeskView({
   onRunClick,
   onOpenExtra,
   onOpenWicket,
+  onOpenSetup,
 }) {
+  if (!matchState.matchStarted) {
+    return (
+      <main className="flex-1 max-w-3xl w-full mx-auto p-6 flex items-center justify-center">
+        <div className="w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 sm:p-12 text-center space-y-5">
+          <span className="inline-block px-4 py-1.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 font-black text-xs uppercase tracking-widest">
+            Ready For Toss &amp; Lineup
+          </span>
+          <h2 className="text-3xl sm:text-5xl font-black text-white uppercase">
+            Game About to Start
+          </h2>
+          <p className="text-sm text-slate-400 max-w-md mx-auto">
+            No teams or players are selected yet. Click below to pick the Batting Team, Bowling Team, Opening Bowler, and Star Player to start scoring.
+          </p>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={onOpenSetup}
+              className="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer shadow-lg"
+            >
+              Setup &amp; Start Match
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   const retiredStarAvailable =
     matchState.wickets >= 9 && (matchState.retiredStarPlayers || []).length > 0;
 

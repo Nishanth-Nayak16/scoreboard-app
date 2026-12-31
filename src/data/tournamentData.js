@@ -1,7 +1,7 @@
-export const CHANNEL_NAME = 'cricket_live_score_v2';
-export const STORAGE_KEY = 'cricket_live_match_state_v2';
-export const HISTORY_STORAGE_KEY = 'cricket_live_match_history_v2';
-export const TOURNAMENT_STORAGE_KEY = 'gsb_pl_tournament_state_v1';
+export const CHANNEL_NAME = 'cricket_live_score_v3';
+export const STORAGE_KEY = 'cricket_live_match_state_v3';
+export const HISTORY_STORAGE_KEY = 'cricket_live_match_history_v3';
+export const TOURNAMENT_STORAGE_KEY = 'gsb_pl_tournament_state_v2';
 
 // Pre-loaded 11-player squads (phone numbers, jersey sizes, and nicknames excluded)
 export const TOURNAMENT_TEAMS = {
@@ -115,7 +115,8 @@ export const canPlayerBowl = (teamCode, playerName) => {
 };
 
 export const getAllowedBowlers = (teamCode) => {
-  const team = TOURNAMENT_TEAMS[teamCode] || TOURNAMENT_TEAMS.APPLE;
+  const team = TOURNAMENT_TEAMS[teamCode];
+  if (!team) return [];
   return team.players.filter((p) => p.role === 'Allrounder' || p.role === 'Bowler');
 };
 
@@ -149,17 +150,59 @@ export const createInitialTournamentState = () => ({
 });
 
 export const createInitialMatchState = (overrides = {}) => {
-  const battingTeam = overrides.battingTeam || 'TVN';
-  const bowlingTeam = overrides.bowlingTeam || 'APPLE';
+  const matchStarted = Boolean(overrides.matchStarted);
+  if (!matchStarted) {
+    return {
+      tournamentName: 'GSB PREMIER LEAGUE THEKKATTE KUMBHASHI (2026-27)',
+      matchStarted: false,
+      stage: 'LEAGUE',
+      matchNumber: 1,
+      matchTitle: 'GAME ABOUT TO START',
+      battingTeam: '',
+      bowlingTeam: '',
+      totalOvers: 5,
+      innings: 1,
+      targetScore: null,
+      firstInningsSummary: null,
+      runs: 0,
+      wickets: 0,
+      legalBalls: 0,
+      extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+      striker: { name: '', runs: 0, balls: 0, fours: 0, sixes: 0 },
+      nonStriker: { name: '', runs: 0, balls: 0, fours: 0, sixes: 0 },
+      battingScorecard: [],
+      bowlingScorecard: {},
+      dismissedBatters: [],
+      retiredHurtBatters: [],
+      retiredStarPlayers: [],
+      starPlayer: null,
+      starPlayerRetired: false,
+      starPlayerEverBatted: false,
+      rotatingOpener: null,
+      bowler: { name: '', legalBalls: 0, runs: 0, wickets: 0 },
+      bowlerOversMap: {},
+      currentOverBalls: [],
+      recentOversSummary: [],
+      matchResult: null,
+      activeBanner: null,
+      lastUpdated: Date.now(),
+    };
+  }
+
+  const battingTeam = overrides.battingTeam || '';
+  const bowlingTeam = overrides.bowlingTeam || '';
   const allowedBowlers = getAllowedBowlers(bowlingTeam);
-  const defaultBowler = overrides.bowlerName || allowedBowlers[0]?.name || 'Sandeep Nayak';
+  const defaultBowler = overrides.bowlerName || allowedBowlers[0]?.name || '';
   const batSquad = TOURNAMENT_TEAMS[battingTeam]?.players || [];
+  const strikerName = overrides.strikerName || batSquad[0]?.name || '';
+  const nonStrikerName = overrides.nonStrikerName || batSquad[1]?.name || '';
 
   return {
     tournamentName: 'GSB PREMIER LEAGUE THEKKATTE KUMBHASHI (2026-27)',
+    matchStarted: true,
     stage: overrides.stage || 'LEAGUE',
     matchNumber: overrides.matchNumber || 1,
-    matchTitle: overrides.matchTitle || 'LEAGUE MATCH 1 • 3:30 PM',
+    matchTitle: overrides.matchTitle || `LEAGUE MATCH ${overrides.matchNumber || 1}`,
     battingTeam,
     bowlingTeam,
     totalOvers: overrides.totalOvers || 5,
@@ -170,47 +213,25 @@ export const createInitialMatchState = (overrides = {}) => {
     wickets: 0,
     legalBalls: 0,
     extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
-    striker: {
-      name: overrides.strikerName || batSquad[0]?.name || 'Batter 1',
-      runs: 0,
-      balls: 0,
-      fours: 0,
-      sixes: 0,
-    },
-    nonStriker: {
-      name: overrides.nonStrikerName || batSquad[1]?.name || 'Batter 2',
-      runs: 0,
-      balls: 0,
-      fours: 0,
-      sixes: 0,
-    },
+    striker: { name: strikerName, runs: 0, balls: 0, fours: 0, sixes: 0 },
+    nonStriker: { name: nonStrikerName, runs: 0, balls: 0, fours: 0, sixes: 0 },
     battingScorecard: [
-      {
-        name: overrides.strikerName || batSquad[0]?.name || 'Batter 1',
-        runs: 0,
-        balls: 0,
-        fours: 0,
-        status: 'not out',
-      },
-      {
-        name: overrides.nonStrikerName || batSquad[1]?.name || 'Batter 2',
-        runs: 0,
-        balls: 0,
-        fours: 0,
-        status: 'not out',
-      },
+      { name: strikerName, runs: 0, balls: 0, fours: 0, status: 'not out' },
+      { name: nonStrikerName, runs: 0, balls: 0, fours: 0, status: 'not out' },
     ],
-    bowlingScorecard: {
-      [defaultBowler]: {
-        name: defaultBowler,
-        legalBalls: 0,
-        runs: 0,
-        wickets: 0,
-      },
-    },
+    bowlingScorecard: defaultBowler
+      ? {
+          [defaultBowler]: {
+            name: defaultBowler,
+            legalBalls: 0,
+            runs: 0,
+            wickets: 0,
+          },
+        }
+      : {},
     dismissedBatters: [],
     retiredHurtBatters: [],
-    retiredStarPlayers: [], // players retired under Star Player rule; eligible to return at 9 wickets down
+    retiredStarPlayers: [],
     starPlayer: overrides.starPlayer || null,
     starPlayerRetired: false,
     starPlayerEverBatted: false,

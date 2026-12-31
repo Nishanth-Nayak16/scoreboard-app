@@ -4,29 +4,38 @@ import { TEAM_CODES, TOURNAMENT_TEAMS, getAllowedBowlers } from '../data/tournam
 
 export default function SetupNextMatchModal({ match, tournament, onClose, onStartMatch }) {
   const [stage, setStage] = useState(match.stage || 'LEAGUE');
-  const [matchNumber, setMatchNumber] = useState((match.matchNumber || 0) + 1);
-  const [battingTeam, setBattingTeam] = useState(match.battingTeam);
-  const [bowlingTeam, setBowlingTeam] = useState(match.bowlingTeam);
+  const [matchNumber, setMatchNumber] = useState(
+    match.matchStarted ? (match.matchNumber || 0) + 1 : match.matchNumber || 1
+  );
+  const [battingTeam, setBattingTeam] = useState('');
+  const [bowlingTeam, setBowlingTeam] = useState('');
   const [totalOvers, setTotalOvers] = useState(match.totalOvers || 5);
   const [starPlayer, setStarPlayer] = useState('');
   const [rotatingOpener, setRotatingOpener] = useState('');
+  const [bowlerName, setBowlerName] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const battingSquad = TOURNAMENT_TEAMS[battingTeam]?.players || [];
-  const allowedBowlers = getAllowedBowlers(bowlingTeam);
-  const [bowlerName, setBowlerName] = useState(allowedBowlers[0]?.name || '');
+  const battingSquad = battingTeam ? TOURNAMENT_TEAMS[battingTeam]?.players || [] : [];
+  const allowedBowlers = bowlingTeam ? getAllowedBowlers(bowlingTeam) : [];
 
-  const usedStarsForBatTeam = tournament.usedStarPlayers[battingTeam] || [];
-  const usedRotForBatTeam = tournament.usedRotatingOpeners[battingTeam] || [];
+  const usedStarsForBatTeam = battingTeam ? tournament.usedStarPlayers[battingTeam] || [] : [];
+  const usedRotForBatTeam = battingTeam ? tournament.usedRotatingOpeners[battingTeam] || [] : [];
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
       <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 className="text-lg font-black text-white">Setup Next Match</h2>
+          <h2 className="text-lg font-black text-white">Setup Match</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {errorMsg && (
+          <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/50 text-xs font-bold text-rose-300">
+            {errorMsg}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <div>
@@ -62,9 +71,11 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
                 setBattingTeam(e.target.value);
                 setStarPlayer('');
                 setRotatingOpener('');
+                setErrorMsg('');
               }}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
             >
+              <option value="">Select Batting Team</option>
               {TEAM_CODES.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
@@ -77,11 +88,13 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
               onChange={(e) => {
                 const nextBowl = e.target.value;
                 setBowlingTeam(nextBowl);
-                const firstAllowed = getAllowedBowlers(nextBowl)[0]?.name || '';
+                const firstAllowed = nextBowl ? getAllowedBowlers(nextBowl)[0]?.name || '' : '';
                 setBowlerName(firstAllowed);
+                setErrorMsg('');
               }}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
             >
+              <option value="">Select Bowling Team</option>
               {TEAM_CODES.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
@@ -105,13 +118,15 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
           </div>
           <div>
             <label className="text-xs font-bold text-amber-400 block mb-1">
-              Opening Bowler ({bowlingTeam})
+              Opening Bowler {bowlingTeam ? `(${bowlingTeam})` : ''}
             </label>
             <select
               value={bowlerName}
+              disabled={!bowlingTeam}
               onChange={(e) => setBowlerName(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm disabled:opacity-50"
             >
+              <option value="">Select Opening Bowler</option>
               {allowedBowlers.map((b) => (
                 <option key={b.name} value={b.name}>
                   {b.name} ({b.role})
@@ -125,14 +140,15 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
             <div>
               <label className="text-xs font-bold text-amber-400 block mb-1">
-                Star Player from {battingTeam} (Picked by {bowlingTeam})
+                Star Player {battingTeam ? `from ${battingTeam}` : ''}
               </label>
               <select
                 value={starPlayer}
+                disabled={!battingTeam}
                 onChange={(e) => setStarPlayer(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm disabled:opacity-50"
               >
-                <option value="">Select Star Player ({battingTeam})</option>
+                <option value="">Select Star Player</option>
                 {battingSquad.map((p) => {
                   const used = usedStarsForBatTeam.includes(p.name);
                   return (
@@ -145,12 +161,13 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
             </div>
             <div>
               <label className="text-xs font-bold text-emerald-400 block mb-1">
-                Rotating Opener ({battingTeam} — Non-Striker)
+                Rotating Opener {battingTeam ? `(${battingTeam})` : ''}
               </label>
               <select
                 value={rotatingOpener}
+                disabled={!battingTeam}
                 onChange={(e) => setRotatingOpener(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm disabled:opacity-50"
               >
                 <option value="">Auto / Default</option>
                 {battingSquad.map((p) => {
@@ -175,7 +192,20 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
           </button>
           <button
             onClick={() => {
+              if (!battingTeam || !bowlingTeam) {
+                setErrorMsg('Please select both Batting Team and Bowling Team.');
+                return;
+              }
+              if (battingTeam === bowlingTeam) {
+                setErrorMsg('Batting Team and Bowling Team must be different.');
+                return;
+              }
+              if (!bowlerName) {
+                setErrorMsg('Please select an Opening Bowler.');
+                return;
+              }
               onStartMatch({
+                matchStarted: true,
                 stage,
                 matchNumber,
                 matchTitle:
@@ -200,7 +230,7 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
             }}
             className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer"
           >
-            Start Match & Sync LED
+            Start Match &amp; Sync LED
           </button>
         </div>
       </div>

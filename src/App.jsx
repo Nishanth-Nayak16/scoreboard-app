@@ -202,8 +202,12 @@ export default function App() {
       wicketKind = 'BOWLED', // 'BOWLED' | 'CAUGHT' | 'RUN_OUT' | 'STUMPED' | 'SIX_OUT' | 'RETIRED_HURT'
       outBatterRole = 'striker',
       fielderName = '',
-      keeperName = '',
     }) => {
+      if (!matchState.matchStarted) {
+        setIsSetupOpen(true);
+        showToast('Setup and start the match first.');
+        return;
+      }
       if (matchState.matchResult) {
         showToast('Match finished — click "Setup Next Match" to start a new game.');
         return;
@@ -308,7 +312,7 @@ export default function App() {
           } else if (effectiveWicketKind === 'RUN_OUT') {
             dismissalText = `run out (${fielderName || 'Fielder'})`;
           } else if (effectiveWicketKind === 'STUMPED') {
-            dismissalText = `st ${keeperUsed} b ${prev.bowler.name}`;
+            dismissalText = `st b ${prev.bowler.name}`;
           } else if (effectiveWicketKind === 'SIX_OUT') {
             dismissalText = `6 & OUT b ${prev.bowler.name}`;
           } else if (effectiveWicketKind === 'RETIRED_HURT') {
@@ -521,7 +525,6 @@ export default function App() {
           const nextBowlTeam = prev.battingTeam;
           const nextBatSquad = TOURNAMENT_TEAMS[nextBatTeam]?.players || [];
           const nextBowlAllowed = getAllowedBowlers(nextBowlTeam);
-          const nextBowlSquad = TOURNAMENT_TEAMS[nextBowlTeam]?.players || [];
 
           setTimeout(() => {
             setInnings2Striker(nextBatSquad[0]?.name || '');
@@ -747,7 +750,7 @@ export default function App() {
           <div>
             <h1 className="font-bold text-base sm:text-lg text-white">GSB Premier League Thekkatte Kumbhashi (2026-27)</h1>
             <p className="text-xs text-slate-400">
-              {matchState.matchTitle} • {matchState.stage} • {matchState.totalOvers} Overs (6 = OUT)
+              {matchState.matchStarted ? `${matchState.matchTitle} • ${matchState.stage} • ${matchState.totalOvers} Overs` : 'Game About to Start'}
             </p>
           </div>
         </div>
@@ -851,6 +854,7 @@ export default function App() {
             setExtraFielder(bowlingSquad[0]?.name || '');
             setPendingActionModal({ type: 'extra_runs', extraType });
           }}
+          onOpenSetup={() => setIsSetupOpen(true)}
           onOpenWicket={() => {
             setWicketMode('BOWLED');
             setWicketFielder(bowlingSquad[0]?.name || '');
@@ -1336,7 +1340,6 @@ export default function App() {
         const nextBowlTeam = pendingActionModal.nextBowlingTeam;
         const nextBatSquad = TOURNAMENT_TEAMS[nextBatTeam]?.players || [];
         const nextBowlAllowed = getAllowedBowlers(nextBowlTeam);
-        const nextBowlSquad = TOURNAMENT_TEAMS[nextBowlTeam]?.players || [];
         const usedStarsForBatTeam = tournament.usedStarPlayers[nextBatTeam] || [];
         const usedRotForBatTeam = tournament.usedRotatingOpeners[nextBatTeam] || [];
 
@@ -1412,7 +1415,7 @@ export default function App() {
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div <div>
                 <select
                   value={innings2Bowler}
                   onChange={(e) => setInnings2Bowler(e.target.value)}
@@ -1424,16 +1427,7 @@ export default function App() {
                     </option>
                   ))}
                 </select>
-                <select
-                  value={innings2Keeper}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
-                >
-                  {nextBowlSquad.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      WK: {p.name}
-                    </option>
-                  ))}
-                </select>
+
               </div>
               <button
                 onClick={() => {
@@ -1580,7 +1574,6 @@ export default function App() {
             const firstBowl = newOrder[m1.slotB - 1];
             const batSquad = TOURNAMENT_TEAMS[firstBat]?.players || [];
             const bowlAllowed = getAllowedBowlers(firstBowl);
-            const bowlSquad = TOURNAMENT_TEAMS[firstBowl]?.players || [];
             persistTournament({ ...tournament, seedOrder: newOrder, lotteryConfirmed: true });
             setIsLotteryOpen(false);
             performHardResetAndSetup(
