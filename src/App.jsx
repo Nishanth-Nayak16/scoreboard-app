@@ -122,7 +122,12 @@ export default function App() {
         setMatchState(payload);
       } else if (type === 'HARD_RESET') {
         setHistory([]);
-        setMatchState(payload || createInitialMatchState());
+        if (payload && payload.match) {
+          setMatchState(payload.match);
+          if (payload.tournament) setTournament(payload.tournament);
+        } else {
+          setMatchState(payload || createInitialMatchState());
+        }
       }
     };
     return () => channel.close();
@@ -152,21 +157,64 @@ export default function App() {
     });
   }, []);
 
+  const performCurrentMatchReset = useCallback(() => {
+    const freshMatch = createInitialMatchState(
+      matchState.matchStarted
+        ? {
+            matchStarted: true,
+            stage: matchState.stage,
+            matchNumber: matchState.matchNumber,
+            matchTitle: matchState.matchTitle,
+            battingTeam: matchState.battingTeam,
+            bowlingTeam: matchState.bowlingTeam,
+            totalOvers: matchState.totalOvers,
+            strikerName: matchState.striker?.name || '',
+            nonStrikerName: matchState.nonStriker?.name || '',
+            bowlerName: matchState.bowler?.name || '',
+            starPlayer: matchState.starPlayer || null,
+            rotatingOpener: matchState.rotatingOpener || null,
+          }
+        : {}
+    );
+    autoPointsAwardedRef.current = null;
+    setHistory([]);
+    setPendingActionModal(null);
+    try {
+      localStorage.removeItem(HISTORY_STORAGE_KEY);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(freshMatch));
+    } catch (e) {}
+
+    setMatchState(freshMatch);
+    channelRef.current?.postMessage({ type: 'SYNC_STATE', payload: freshMatch });
+    showToast('Current match reset & synced to LED screen');
+  }, [matchState, showToast]);
+
   const performHardResetAndSetup = useCallback(
     (newMatchConfig = null, openSetup = false) => {
       const freshMatch = createInitialMatchState(newMatchConfig || {});
+      const freshTournament = createInitialTournamentState();
+      autoPointsAwardedRef.current = null;
       setHistory([]);
+      setPendingActionModal(null);
+      setScorecardInningsView('current');
       try {
         localStorage.removeItem(HISTORY_STORAGE_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(TOURNAMENT_STORAGE_KEY);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(freshMatch));
+        localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(freshTournament));
       } catch (e) {}
 
+      setTournament(freshTournament);
       setMatchState(freshMatch);
-      channelRef.current?.postMessage({ type: 'HARD_RESET', payload: freshMatch });
+      channelRef.current?.postMessage({
+        type: 'HARD_RESET',
+        payload: { match: freshMatch, tournament: freshTournament },
+      });
       channelRef.current?.postMessage({ type: 'SYNC_STATE', payload: freshMatch });
 
       if (openSetup) setIsSetupOpen(true);
-      showToast('Match hard-reset & synced to LED screen');
+      showToast('Hard reset complete — everything reset to beginning');
     },
     [showToast]
   );
@@ -809,7 +857,15 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => performHardResetAndSetup(null, true)}
+            onClick={performCurrentMatchReset}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold text-xs border border-amber-500/40 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Reset Match
+          </button>
+
+          <button
+            onClick={() => performHardResetAndSetup(null, false)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 font-bold text-xs border border-rose-500/40 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
