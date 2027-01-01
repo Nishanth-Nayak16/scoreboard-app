@@ -22,6 +22,14 @@ import BigScreenDisplay from './components/BigScreenDisplay';
 import SetupNextMatchModal from './components/SetupNextMatchModal';
 import TeamOrderModal from './components/TeamOrderModal';
 
+const SPONSOR_STORAGE_KEY = 'gsb_pl_sponsor_v1';
+const SPONSOR_SLIDES = [
+  { id: 0, label: 'Sponsor 1', src: '/sponsors/sponsor-1.jpg' },
+  { id: 1, label: 'Sponsor 2', src: '/sponsors/sponsor-2.jpg' },
+  { id: 2, label: 'Sponsor 3', src: '/sponsors/sponsor-3.jpg' },
+  { id: 3, label: 'Sponsor 4', src: '/sponsors/sponsor-4.jpg' },
+];
+
 const getInitialModeFromUrl = () => {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -982,19 +990,28 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => setIsSponsorModalOpen(true)}
+            type="button"
+            onClick={() => updateSponsorState((prev) => ({ ...prev, visible: !prev.visible }))}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs border cursor-pointer ${
               sponsorState.visible
-                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-400/50'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                ? 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-400/50'
+                : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-400/50'
             }`}
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                sponsorState.visible ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
+                sponsorState.visible ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'
               }`}
             />
-            Sponsors ({sponsorState.visible ? `${sponsorState.index + 1}/4 LIVE` : 'Off'})
+            {sponsorState.visible ? 'LED: Back to Score View' : 'LED: Show Sponsors'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsSponsorModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 cursor-pointer"
+          >
+            Slides ({sponsorState.index + 1}/4)
           </button>
 
           <button
@@ -1746,7 +1763,7 @@ export default function App() {
                     : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
                 }`}
               >
-                {sponsorState.visible ? 'Hide Sponsors from LED' : 'Show on LED Screen'}
+                {sponsorState.visible ? 'Back to Score View on LED' : 'Show Sponsors on LED'}
               </button>
               <button
                 type="button"
