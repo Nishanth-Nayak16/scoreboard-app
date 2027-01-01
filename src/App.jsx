@@ -664,13 +664,6 @@ export default function App() {
               isOverComplete,
             });
           }, 120);
-        } else if (!matchResult && isOverComplete && newLegalBalls < maxBalls) {
-          const availBowlers = getAllowedBowlers(prev.bowlingTeam);
-          const nextBowl = availBowlers.find((b) => b.name !== prev.bowler.name)?.name || availBowlers[0]?.name || '';
-          setTimeout(() => {
-            setNextBowlerInput(nextBowl);
-            setPendingActionModal({ type: 'over_complete' });
-          }, 120);
         }
 
         return {
@@ -823,9 +816,7 @@ export default function App() {
       };
     }, false);
     setPendingNewBatter(null);
-    if (wasOverComplete && matchState.legalBalls < matchState.totalOvers * 6 && !matchState.matchResult) {
-      setPendingActionModal({ type: 'over_complete' });
-    }
+
   };
 
 
@@ -1829,7 +1820,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-black text-amber-400">Over Complete — Select Next Bowler</h3>
+              <h3 className="text-lg font-black text-amber-400">Change Bowler</h3>
               <button
                 type="button"
                 onClick={() => setPendingActionModal(null)}
