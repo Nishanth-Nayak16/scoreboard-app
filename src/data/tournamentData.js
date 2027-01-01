@@ -85,7 +85,7 @@ export const TOURNAMENT_TEAMS = {
       { name: 'Manjunath Kamath', role: 'Allrounder' },
       { name: 'Sudhindra Nayak', role: 'Batsman' },
       { name: 'Vijay Gopal Shanbhag', role: 'Batsman' },
-      { name: 'Nikhil', role: 'Batsman' },
+      { name: 'Vikram N Prabhu', role: 'Batsman' },
       { name: 'Ashwin Kamath', role: 'Batsman' },
       { name: 'Ramnath Nayak', role: 'Bowler' },
       { name: 'Vignesh Prabhu', role: 'Batsman' },
