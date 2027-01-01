@@ -2,6 +2,18 @@ import React, { useState } from 'react';
 import BallPill from './BallPill';
 import { calculateRunRate, calculateStrikeRate, formatOvers } from '../data/tournamentData';
 
+const QUICK_LED_MESSAGES = [
+  "That's smashed away!",
+  'Cracking shot!',
+  'Clean bowled!',
+  'Knocked him over!',
+  'What a catch!',
+  'Absolute stunner!',
+  'Excellent running!',
+  'Game on!',
+  "Oops! That's gone!",
+];
+
 export default function ScorerDeskView({
   matchState,
   history,
@@ -10,12 +22,22 @@ export default function ScorerDeskView({
   currentOverNumber,
   maxBowlerOvers,
   onRetireStarPlayer,
+  onOpenChangeBatter,
+  onRetireBatter,
+  onShowBanner,
+  onClearBanner,
   onOpenChangeBowler,
   onSwapStrike,
   onUndo,
   onRunClick,
   onOpenExtra,
   onOpenWicket,
+  onOpenSpecialOut,
+  pendingNewBatter,
+  availableNextBatters = [],
+  nextPlayerInput,
+  onChangeNextPlayer,
+  onConfirmNewBatter,
   tournament,
   onOpenTeamOrder,
   onOpenPlayoffOrder,
@@ -24,6 +46,7 @@ export default function ScorerDeskView({
   onOpenNextScheduledMatch,
 }) {
   const [selectedRuns, setSelectedRuns] = useState(0);
+  const [bannerInput, setBannerInput] = useState('');
 
   if (!matchState.matchStarted) {
     const orderLocked = Boolean(tournament?.lotteryConfirmed);
@@ -66,9 +89,11 @@ export default function ScorerDeskView({
   }
 
   const isMatchOver = Boolean(matchState.matchResult);
+  const isWaitingForBatter = Boolean(pendingNewBatter);
+  const isScoringDisabled = isMatchOver || isWaitingForBatter;
 
   const handleDeliveryAction = (type) => {
-    if (isMatchOver) return;
+    if (isScoringDisabled) return;
     if (type === 'WIDE') {
       onOpenExtra('wide', selectedRuns);
     } else if (type === 'BYE') {
@@ -191,25 +216,89 @@ export default function ScorerDeskView({
 
           {[matchState.striker, matchState.nonStriker].map((b, idx) => {
             const isStriker = idx === 0;
+            const slot = isStriker ? 'striker' : 'nonStriker';
+            const isReplacingThisSlot = pendingNewBatter && pendingNewBatter.replacedSlot === slot;
+            if (isReplacingThisSlot) {
+              return (
+                <div
+                  key={`replace-${slot}`}
+                  className="p-3.5 rounded-xl border-2 border-amber-400 bg-slate-950 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black uppercase text-amber-400">
+                      Select Next {isStriker ? 'Striker *' : 'Non-Striker'}
+                    </span>
+                    <span className="text-[11px] font-bold text-rose-400">
+                      {pendingNewBatter.outBatterName} — Out / Retired
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={nextPlayerInput}
+                      onChange={(e) => onChangeNextPlayer(e.target.value)}
+                      className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-bold"
+                    >
+                      {availableNextBatters.length === 0 ? (
+                        <option value="">No batters available</option>
+                      ) : (
+                        availableNextBatters.map((p) => (
+                          <option key={p.name} value={p.name}>
+                            {p.label}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!nextPlayerInput}
+                      onClick={onConfirmNewBatter}
+                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div
                 key={`${b.name}-${idx}`}
-                className={`p-3.5 rounded-xl border flex items-center justify-between ${
+                className={`p-3.5 rounded-xl border space-y-2.5 ${
                   isStriker ? 'bg-slate-950 border-emerald-500/50' : 'bg-slate-950/60 border-slate-800'
                 }`}
               >
-                <div>
-                  <div className="font-black text-white flex items-center gap-2">
-                    <span>{b.name}</span>
-                    {isStriker && <span className="text-emerald-400">*</span>}
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-black text-white flex items-center gap-2">
+                      <span>{b.name}</span>
+                      {isStriker && <span className="text-emerald-400">*</span>}
+                    </div>
+                    <div className="text-xs text-slate-400">
+                      4s: {b.fours || 0} • SR: {calculateStrikeRate(b.runs, b.balls)}
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-400">
-                    4s: {b.fours || 0} • SR: {calculateStrikeRate(b.runs, b.balls)}
+                  <div className="text-right">
+                    <div className="text-2xl font-black text-white">{b.runs}</div>
+                    <div className="text-xs text-slate-400">({b.balls})</div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-2xl font-black text-white">{b.runs}</div>
-                  <div className="text-xs text-slate-400">({b.balls})</div>
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
+                  <button
+                    type="button"
+                    disabled={isMatchOver}
+                    onClick={() => onOpenChangeBatter(slot)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] font-bold text-slate-200 cursor-pointer"
+                  >
+                    Change Batter
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMatchOver}
+                    onClick={() => onRetireBatter(slot)}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 text-[11px] font-bold text-amber-300 border border-amber-400/40 cursor-pointer"
+                  >
+                    Retire
+                  </button>
                 </div>
               </div>
             );
@@ -269,7 +358,7 @@ export default function ScorerDeskView({
               <button
                 key={runs}
                 type="button"
-                disabled={isMatchOver}
+                disabled={isScoringDisabled}
                 onClick={() => setSelectedRuns(runs)}
                 className={`h-16 rounded-2xl font-black text-2xl border transition-transform active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                   selectedRuns === runs
@@ -286,7 +375,7 @@ export default function ScorerDeskView({
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              disabled={isMatchOver}
+              disabled={isScoringDisabled}
               onClick={() => handleDeliveryAction('NORMAL')}
               className="py-3.5 px-3 rounded-xl border text-sm font-black cursor-pointer disabled:opacity-40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-500/40"
             >
@@ -294,7 +383,7 @@ export default function ScorerDeskView({
             </button>
             <button
               type="button"
-              disabled={isMatchOver || selectedRuns === 0}
+              disabled={isScoringDisabled || selectedRuns === 0}
               onClick={() => handleDeliveryAction('BYE')}
               className="py-3.5 px-3 rounded-xl border text-sm font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border-indigo-400/40"
             >
@@ -306,7 +395,7 @@ export default function ScorerDeskView({
           <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-3">
             <button
               type="button"
-              disabled={isMatchOver}
+              disabled={isScoringDisabled}
               onClick={() => handleDeliveryAction('WIDE')}
               className="py-3.5 px-3 rounded-xl border text-sm font-black cursor-pointer disabled:opacity-40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border-sky-400/40"
             >
@@ -314,7 +403,7 @@ export default function ScorerDeskView({
             </button>
             <button
               type="button"
-              disabled={isMatchOver}
+              disabled={isScoringDisabled}
               onClick={() => handleDeliveryAction('NO_BALL')}
               className="py-3.5 px-3 rounded-xl border text-sm font-black cursor-pointer disabled:opacity-40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-400/40"
             >
@@ -322,15 +411,26 @@ export default function ScorerDeskView({
             </button>
           </div>
 
-          {/* Separate Single OUT Button */}
-          <div className="pt-2 border-t border-slate-800">
+          {/* Separate Single OUT Button + Rare Special Out */}
+          <div className="pt-2 border-t border-slate-800 space-y-2.5">
             <button
               type="button"
-              disabled={isMatchOver}
+              disabled={isScoringDisabled}
               onClick={() => handleDeliveryAction('OUT')}
               className="w-full py-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-black text-base uppercase tracking-wider cursor-pointer"
             >
               OUT{selectedRuns > 0 ? ` (+${selectedRuns} run${selectedRuns === 1 ? '' : 's'})` : ''}
+            </button>
+            <button
+              type="button"
+              disabled={isScoringDisabled}
+              onClick={() => {
+                onOpenSpecialOut(selectedRuns);
+                setSelectedRuns(0);
+              }}
+              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-300 border border-amber-400/40 font-black text-xs uppercase tracking-wider cursor-pointer"
+            >
+              Special Out (No Ball / Bye + Out)
             </button>
           </div>
         </div>
@@ -350,6 +450,62 @@ export default function ScorerDeskView({
             </div>
           </div>
         )}
+
+        {/* Custom LED Banner */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black uppercase text-amber-400">
+              LED Screen Message Banner
+            </span>
+            {matchState.activeBanner && (
+              <button
+                type="button"
+                onClick={onClearBanner}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300 cursor-pointer"
+              >
+                Hide Banner
+              </button>
+            )}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!bannerInput.trim()) return;
+              onShowBanner(bannerInput);
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              value={bannerInput}
+              onChange={(e) => setBannerInput(e.target.value)}
+              placeholder="Type message to show on LED..."
+              className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white placeholder-slate-500"
+            />
+            <button
+              type="submit"
+              disabled={!bannerInput.trim()}
+              className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 font-black text-xs uppercase cursor-pointer"
+            >
+              Show
+            </button>
+          </form>
+          <div className="flex flex-wrap gap-2">
+            {QUICK_LED_MESSAGES.map((msg) => (
+              <button
+                key={msg}
+                type="button"
+                onClick={() => {
+                  setBannerInput(msg);
+                  onShowBanner(msg);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-200 cursor-pointer"
+              >
+                {msg}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </main>
   );

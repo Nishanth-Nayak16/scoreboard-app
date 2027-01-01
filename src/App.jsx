@@ -24,10 +24,10 @@ import TeamOrderModal from './components/TeamOrderModal';
 
 const SPONSOR_STORAGE_KEY = 'gsb_pl_sponsor_v1';
 const SPONSOR_SLIDES = [
-  { id: 0, label: 'Sponsor 1', src: '/sponsors/sponsor-1.jpg' },
-  { id: 1, label: 'Sponsor 2', src: '/sponsors/sponsor-2.jpg' },
-  { id: 2, label: 'Sponsor 3', src: '/sponsors/sponsor-3.jpg' },
-  { id: 3, label: 'Sponsor 4', src: '/sponsors/sponsor-4.jpg' },
+  { id: 0, label: 'Sponsor 1', src: '/sponsors/sponsor-4.jpg' },
+  { id: 1, label: 'Sponsor 2', src: '/sponsors/sponsor-3.jpg' },
+  { id: 2, label: 'Sponsor 3', src: '/sponsors/sponsor-2.jpg' },
+  { id: 3, label: 'Sponsor 4', src: '/sponsors/sponsor-1.jpg' },
 ];
 
 const getInitialModeFromUrl = () => {
@@ -90,8 +90,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('scorer');
   const [scorecardInningsView, setScorecardInningsView] = useState('current');
   const [pendingActionModal, setPendingActionModal] = useState(null);
+  const [pendingNewBatter, setPendingNewBatter] = useState(null);
 
   const [nextPlayerInput, setNextPlayerInput] = useState('');
+  const [changeBatterInput, setChangeBatterInput] = useState('');
+  const [specialOutRuns, setSpecialOutRuns] = useState('0');
+  const [specialOutExtra, setSpecialOutExtra] = useState('noball'); // 'noball' | 'bye'
+  const [specialOutTarget, setSpecialOutTarget] = useState('striker'); // 'striker' | 'nonStriker'
   const [nextBowlerInput, setNextBowlerInput] = useState('');
   const [incomingStrikeChoice, setIncomingStrikeChoice] = useState('incoming');
 
@@ -174,16 +179,7 @@ export default function App() {
     });
   }, []);
 
-  useEffect(() => {
-    if (viewMode !== 'scorer' || !sponsorState.visible || !sponsorState.autoRotate) return;
-    const timer = setInterval(() => {
-      updateSponsorState((prev) => ({
-        ...prev,
-        index: (prev.index + 1) % SPONSOR_SLIDES.length,
-      }));
-    }, 8000);
-    return () => clearInterval(timer);
-  }, [viewMode, sponsorState.visible, sponsorState.autoRotate, updateSponsorState]);
+
 
   const commitMatchUpdate = useCallback((updaterFn, saveToHistory = true) => {
     setMatchState((prev) => {
@@ -220,6 +216,7 @@ export default function App() {
     autoPointsAwardedRef.current = null;
     setHistory([]);
     setPendingActionModal(null);
+    setPendingNewBatter(null);
     setScorecardInningsView('current');
     try {
       localStorage.removeItem(HISTORY_STORAGE_KEY);
@@ -301,7 +298,7 @@ export default function App() {
     if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
     bannerTimeoutRef.current = setTimeout(() => {
       commitMatchUpdate((prev) => ({ ...prev, activeBanner: null }), false);
-    }, 3200);
+    }, 4500);
     return () => clearTimeout(bannerTimeoutRef.current);
   }, [matchState.activeBanner, commitMatchUpdate]);
 
@@ -452,14 +449,14 @@ export default function App() {
           label =
             effectiveWicketKind === 'SIX_OUT'
               ? '6-OUT'
+              : isNoBall
+              ? (baseRunsForCalc > 0 ? `NB+${baseRunsForCalc}+W` : 'NB+W')
+              : isBye
+              ? (baseRunsForCalc > 0 ? `B${baseRunsForCalc}+W` : 'B+W')
+              : isWide
+              ? (baseRunsForCalc > 0 ? `WD+${baseRunsForCalc}+W` : 'WD+W')
               : baseRunsForCalc > 0
               ? `W+${baseRunsForCalc}`
-              : isWide
-              ? 'WD+W'
-              : isNoBall
-              ? 'NB+W'
-              : isBye
-              ? 'B+W'
               : 'W';
           ballType = 'wicket';
         } else if (isWide) {
@@ -469,7 +466,7 @@ export default function App() {
           label = baseRunsForCalc > 0 ? `NB+${effectiveBatRuns}` : 'NB';
           ballType = 'noball';
         } else if (isBye) {
-          label = `B+${baseRunsForCalc}`;
+          label = `B${baseRunsForCalc}`;
           ballType = 'wide';
         } else if (isStarActive && baseRunsForCalc > 0) {
           label = `${effectiveBatRuns}`;
@@ -613,34 +610,6 @@ export default function App() {
             subtitle: `${prev.bowlingTeam} need ${newRuns + 1} runs in ${prev.totalOvers} overs`,
             theme: 'four',
           };
-        } else if (isSixOut) {
-          activeBanner = {
-            id: Date.now(),
-            title: '6 & OUT!',
-            subtitle: `${outBatterObj.name} b ${prev.bowler.name}`,
-            theme: 'wicket',
-          };
-        } else if (isRetiredHurt) {
-          activeBanner = {
-            id: Date.now(),
-            title: 'RETIRED HURT',
-            subtitle: `${outBatterObj.name} retired hurt`,
-            theme: 'alert',
-          };
-        } else if (isWicket) {
-          activeBanner = {
-            id: Date.now(),
-            title: 'WICKET!',
-            subtitle: `${outBatterObj.name} • ${dismissalText}`,
-            theme: 'wicket',
-          };
-        } else if (effectiveBatRuns === 4) {
-          activeBanner = {
-            id: Date.now(),
-            title: 'BOUNDARY FOUR!',
-            subtitle: `${prev.striker.name} (+${effectiveBatRuns} runs)`,
-            theme: 'four',
-          };
         }
 
         if (isFirstInningsComplete) {
@@ -660,9 +629,17 @@ export default function App() {
             postOverNonStriker.name,
             outBatterObj.name,
           ]);
+          const retiredPool = [...new Set([...(prev.retiredHurtBatters || []), ...(prev.retiredStarPlayers || [])])].filter(
+            (name) =>
+              name !== postOverStriker.name &&
+              name !== postOverNonStriker.name &&
+              name !== outBatterObj.name &&
+              !dismissedBatters.includes(name)
+          );
           const firstAvail =
             teamSquad.find((p) => !unavailable.has(p.name))?.name ||
-            (newWickets >= 9 ? (prev.retiredStarPlayers || [])[0] || '' : '');
+            retiredPool[0] ||
+            '';
           const availBowlers = getAllowedBowlers(prev.bowlingTeam);
           const nextBowl = availBowlers.find((b) => b.name !== prev.bowler.name)?.name || availBowlers[0]?.name || '';
           const autoDefaultStrike =
@@ -674,8 +651,7 @@ export default function App() {
             setNextPlayerInput(firstAvail);
             setNextBowlerInput(nextBowl);
             setIncomingStrikeChoice(autoDefaultStrike);
-            setPendingActionModal({
-              type: 'select_new_batter',
+            setPendingNewBatter({
               reason: dismissalText || effectiveWicketKind,
               replacedSlot: effectiveReplacedSlot,
               outBatterName: outBatterObj.name,
@@ -749,13 +725,103 @@ export default function App() {
 
     setNextPlayerInput(firstAvail);
     setIncomingStrikeChoice('incoming');
-    setPendingActionModal({
-      type: 'select_new_batter',
-      reason: 'Star Player Retired (can return at 9 wickets)',
+    setPendingNewBatter({
+      reason: 'Star Player Retired (can return later)',
       replacedSlot: starSlot,
+      outBatterName: matchState.starPlayer,
       isOverComplete: false,
     });
   };
+
+  const openChangeBatter = (slot) => {
+    const currentBatter = slot === 'nonStriker' ? matchState.nonStriker : matchState.striker;
+    setChangeBatterInput(currentBatter?.name || '');
+    setPendingActionModal({
+      type: 'change_batter',
+      slot,
+    });
+  };
+
+  const retireBatter = (slot) => {
+    const retiringObj = slot === 'nonStriker' ? matchState.nonStriker : matchState.striker;
+    if (!retiringObj?.name) return;
+    const teamSquad = TOURNAMENT_TEAMS[matchState.battingTeam]?.players || [];
+    const unavailable = new Set([
+      ...(matchState.dismissedBatters || []),
+      ...(matchState.retiredHurtBatters || []),
+      matchState.striker?.name,
+      matchState.nonStriker?.name,
+      retiringObj.name,
+    ].filter(Boolean));
+    const freshAvail = teamSquad.find((p) => !unavailable.has(p.name))?.name || '';
+    const returningAvail = (matchState.retiredHurtBatters || []).find(
+      (name) =>
+        name !== matchState.striker?.name &&
+        name !== matchState.nonStriker?.name &&
+        name !== retiringObj.name &&
+        !(matchState.dismissedBatters || []).includes(name)
+    ) || '';
+    const firstAvail = freshAvail || returningAvail;
+
+    commitMatchUpdate((prev) => ({
+      ...prev,
+      retiredHurtBatters: [...new Set([...(prev.retiredHurtBatters || []), retiringObj.name])],
+      battingScorecard: (prev.battingScorecard || []).map((entry) =>
+        entry.name === retiringObj.name ? { ...entry, status: 'retired hurt' } : entry
+      ),
+      activeBanner: {
+        id: Date.now(),
+        title: 'RETIRED',
+        subtitle: `${retiringObj.name} retired (can return later)`,
+        theme: 'alert',
+      },
+    }));
+
+    setNextPlayerInput(firstAvail);
+    setIncomingStrikeChoice('incoming');
+    setPendingNewBatter({
+      reason: `${retiringObj.name} Retired (can return later)`,
+      replacedSlot: slot,
+      outBatterName: retiringObj.name,
+      isOverComplete: false,
+    });
+  };
+  const confirmPendingNewBatter = () => {
+    if (!pendingNewBatter || !nextPlayerInput) return;
+    const wasOverComplete = Boolean(pendingNewBatter.isOverComplete);
+    const replacedIsNonStriker = pendingNewBatter.replacedSlot === 'nonStriker';
+    commitMatchUpdate((prev) => {
+      const existingCard = prev.battingScorecard || [];
+      const prevEntry = existingCard.find((e) => e.name === nextPlayerInput);
+      const newBatterObj = prevEntry
+        ? {
+            name: nextPlayerInput,
+            runs: prevEntry.runs || 0,
+            balls: prevEntry.balls || 0,
+            fours: prevEntry.fours || 0,
+            sixes: prevEntry.sixes || 0,
+          }
+        : { name: nextPlayerInput, runs: 0, balls: 0, fours: 0, sixes: 0 };
+      const finalStriker = replacedIsNonStriker ? prev.striker : newBatterObj;
+      const finalNonStriker = replacedIsNonStriker ? newBatterObj : prev.nonStriker;
+      const updatedBattingCard = prevEntry
+        ? existingCard.map((e) => (e.name === nextPlayerInput ? { ...e, status: 'not out' } : e))
+        : [...existingCard, { name: nextPlayerInput, runs: 0, balls: 0, fours: 0, status: 'not out' }];
+      return {
+        ...prev,
+        striker: finalStriker,
+        nonStriker: finalNonStriker,
+        retiredHurtBatters: (prev.retiredHurtBatters || []).filter((n) => n !== nextPlayerInput),
+        retiredStarPlayers: (prev.retiredStarPlayers || []).filter((n) => n !== nextPlayerInput),
+        battingScorecard: updatedBattingCard,
+      };
+    }, false);
+    setPendingNewBatter(null);
+    if (wasOverComplete && matchState.legalBalls < matchState.totalOvers * 6 && !matchState.matchResult) {
+      setPendingActionModal({ type: 'over_complete' });
+    }
+  };
+
 
   useEffect(() => {
     if (!matchState.matchResult) return;
@@ -829,7 +895,7 @@ export default function App() {
   useEffect(() => {
     if (viewMode !== 'scorer') return;
     const onKey = (e) => {
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || isSetupOpen || pendingActionModal) return;
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || isSetupOpen || pendingActionModal || pendingNewBatter) return;
       const k = e.key.toLowerCase();
       if (['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(k)) {
         e.preventDefault();
@@ -1006,13 +1072,7 @@ export default function App() {
             {sponsorState.visible ? 'LED: Back to Score View' : 'LED: Show Sponsors'}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsSponsorModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 cursor-pointer"
-          >
-            Slides ({sponsorState.index + 1}/4)
-          </button>
+
 
           <button
             disabled={isMatchOverHeader}
@@ -1056,8 +1116,38 @@ export default function App() {
         </div>
       )}
 
-      {activeTab === 'scorer' && (
+      {activeTab === 'scorer' && (() => {
+        const batSquad = TOURNAMENT_TEAMS[matchState.battingTeam]?.players || [];
+        const excludedNext = new Set([
+          ...(matchState.dismissedBatters || []),
+          ...(matchState.retiredHurtBatters || []),
+          matchState.striker?.name,
+          matchState.nonStriker?.name,
+          pendingNewBatter?.outBatterName,
+        ].filter(Boolean));
+        const freshNextOptions = batSquad
+          .filter((p) => !excludedNext.has(p.name))
+          .map((p) => ({ name: p.name, label: `${p.name} (${p.role})` }));
+        const returningNextOptions = [
+          ...new Set([...(matchState.retiredHurtBatters || []), ...(matchState.retiredStarPlayers || [])]),
+        ]
+          .filter(
+            (name) =>
+              name !== matchState.striker?.name &&
+              name !== matchState.nonStriker?.name &&
+              name !== pendingNewBatter?.outBatterName &&
+              !(matchState.dismissedBatters || []).includes(name)
+          )
+          .map((name) => ({ name, label: `${name} (Returning Retired Batter)` }));
+        const availableNextBatters = [...freshNextOptions, ...returningNextOptions];
+
+        return (
         <ScorerDeskView
+          pendingNewBatter={pendingNewBatter}
+          availableNextBatters={availableNextBatters}
+          nextPlayerInput={nextPlayerInput}
+          onChangeNextPlayer={setNextPlayerInput}
+          onConfirmNewBatter={confirmPendingNewBatter}
           matchState={matchState}
           history={history}
           isLeagueStage={isLeagueStageFlag}
@@ -1065,6 +1155,28 @@ export default function App() {
           currentOverNumber={currentOverNumber}
           maxBowlerOvers={maxBowlerOvers}
           onRetireStarPlayer={retireStarPlayer}
+          onOpenChangeBatter={openChangeBatter}
+          onRetireBatter={retireBatter}
+          onShowBanner={(text) => {
+            const clean = (text || '').trim();
+            if (!clean) return;
+            commitMatchUpdate(
+              (prev) => ({
+                ...prev,
+                activeBanner: {
+                  id: Date.now(),
+                  title: clean,
+                  subtitle: '',
+                  theme: 'custom',
+                },
+              }),
+              false
+            );
+            showToast(`Shown on LED: ${clean}`);
+          }}
+          onClearBanner={() => {
+            commitMatchUpdate((prev) => ({ ...prev, activeBanner: null }), false);
+          }}
           onOpenChangeBowler={() => {
             setNextBowlerInput(matchState.bowler.name);
             setPendingActionModal({ type: 'over_complete' });
@@ -1074,6 +1186,7 @@ export default function App() {
             if (history.length === 0) return;
             const prev = history[history.length - 1];
             setHistory((h) => h.slice(0, -1));
+            setPendingNewBatter(null);
             commitMatchUpdate({ ...prev, activeBanner: null }, false);
             showToast('Last ball undone');
           }}
@@ -1098,8 +1211,15 @@ export default function App() {
               outRuns: Math.max(0, parseInt(initialRuns, 10) || 0),
             });
           }}
+          onOpenSpecialOut={(initialRuns = 0) => {
+            setSpecialOutRuns(String(Math.max(0, parseInt(initialRuns, 10) || 0)));
+            setSpecialOutExtra('noball');
+            setSpecialOutTarget('striker');
+            setPendingActionModal({ type: 'special_out' });
+          }}
         />
-      )}
+        );
+      })()}
 
       {activeTab === 'scorecard' && (
         <ScorecardView
@@ -1310,99 +1430,209 @@ export default function App() {
         </div>
       )}
 
-      {/* Select New Batter Modal (includes Retired Star Player when 9 wickets down) */}
-      {pendingActionModal?.type === 'select_new_batter' && (() => {
-        const survivingBatterName =
-          pendingActionModal.replacedSlot === 'nonStriker' ? matchState.striker.name : matchState.nonStriker.name;
+      {/* Special Out Modal: Runs + No Ball (+1 auto) or Bye (no auto +1) + Out */}
+      {pendingActionModal?.type === 'special_out' && (() => {
+        const parsedSpecialRuns = Math.max(0, parseInt(specialOutRuns, 10) || 0);
+        const totalPreview = parsedSpecialRuns + (specialOutExtra === 'noball' ? 1 : 0);
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-amber-400/50 rounded-2xl max-w-md w-full p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-black text-amber-400 uppercase">Special Out (NB / Bye + Out)</h3>
+                  <p className="text-xs text-slate-400">
+                    For rare run-outs on a No Ball or Bye
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPendingActionModal(null)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-300 block mb-1">
+                  1. Completed Runs
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={specialOutRuns}
+                  onChange={(e) => setSpecialOutRuns(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xl font-black text-white text-center"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-300 block mb-1.5">
+                  2. Delivery Type
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSpecialOutExtra('noball')}
+                    className={`py-3 px-2 rounded-xl border text-xs font-black cursor-pointer ${
+                      specialOutExtra === 'noball'
+                        ? 'bg-amber-400 text-slate-950 border-amber-300'
+                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                    }`}
+                  >
+                    No Ball (+1 Auto)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSpecialOutExtra('bye')}
+                    className={`py-3 px-2 rounded-xl border text-xs font-black cursor-pointer ${
+                      specialOutExtra === 'bye'
+                        ? 'bg-indigo-400 text-slate-950 border-indigo-300'
+                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                    }`}
+                  >
+                    Bye (No Auto +1)
+                  </button>
+                </div>
+                <p className="text-[11px] text-emerald-400 font-bold mt-1.5">
+                  Total runs added: {totalPreview} ({specialOutExtra === 'noball' ? `${parsedSpecialRuns} + 1 NB` : `${parsedSpecialRuns} Bye`})
+                </p>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-300 block mb-1.5">
+                  3. Who Got Out?
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSpecialOutTarget('striker')}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-black cursor-pointer ${
+                      specialOutTarget === 'striker'
+                        ? 'bg-rose-600 text-white border-rose-400'
+                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                    }`}
+                  >
+                    {matchState.striker.name} (Striker)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSpecialOutTarget('nonStriker')}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-black cursor-pointer ${
+                      specialOutTarget === 'nonStriker'
+                        ? 'bg-rose-600 text-white border-rose-400'
+                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                    }`}
+                  >
+                    {matchState.nonStriker.name} (Non-Striker)
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  recordBall({
+                    runsScored: parsedSpecialRuns,
+                    extraType: specialOutExtra,
+                    isWicket: true,
+                    wicketKind: 'OUT',
+                    outBatterRole: specialOutTarget,
+                  });
+                  setPendingActionModal(null);
+                }}
+                className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer"
+              >
+                Confirm Special Out &amp; Select Next Batter
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Change Batter Modal (Fix wrong batter selection anytime) */}
+      {pendingActionModal?.type === 'change_batter' && (() => {
+        const isNonStriker = pendingActionModal.slot === 'nonStriker';
+        const otherBatterName = isNonStriker ? matchState.striker?.name : matchState.nonStriker?.name;
+        const currentBatterName = isNonStriker ? matchState.nonStriker?.name : matchState.striker?.name;
         const squad = TOURNAMENT_TEAMS[matchState.battingTeam]?.players || [];
-        const excludedSet = new Set([
-          ...(matchState.dismissedBatters || []),
-          ...(matchState.retiredHurtBatters || []),
-          matchState.striker?.name,
-          matchState.nonStriker?.name,
-          pendingActionModal.outBatterName,
-        ].filter(Boolean));
-        const availableSquad = squad.filter((p) => !excludedSet.has(p.name));
-        const returningStars =
-          matchState.wickets >= 9
-            ? (matchState.retiredStarPlayers || []).filter(
-                (name) =>
-                  name !== matchState.striker.name && name !== matchState.nonStriker.name
-              )
-            : [];
+        const options = squad.filter((p) => p.name !== otherBatterName);
 
         return (
           <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4">
-              <h3 className="text-lg font-black text-emerald-400">
-                Select Incoming Batter ({matchState.battingTeam})
-              </h3>
-              <p className="text-xs text-slate-400">Reason: {pendingActionModal.reason}</p>
+            <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black text-emerald-400 uppercase">
+                  Change {isNonStriker ? 'Non-Striker' : 'Striker'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPendingActionModal(null)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-400">
+                Current: <b className="text-white">{currentBatterName}</b>. Select the correct batter below:
+              </p>
               <select
-                value={nextPlayerInput}
-                onChange={(e) => setNextPlayerInput(e.target.value)}
+                value={changeBatterInput}
+                onChange={(e) => setChangeBatterInput(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
               >
-                {availableSquad.map((p) => (
+                {options.map((p) => (
                   <option key={p.name} value={p.name}>
                     {p.name} ({p.role})
                   </option>
                 ))}
-                {returningStars.map((name) => (
-                  <option key={`ret-${name}`} value={name}>
-                    {name} (Returning Retired Star Player — 9 Wkts)
-                  </option>
-                ))}
               </select>
-
-              {pendingActionModal.isOverComplete && (
-                <select
-                  value={nextBowlerInput}
-                  onChange={(e) => setNextBowlerInput(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-bold"
-                >
-                  {allowedBowlers.map((b) => (
-                    <option key={b.name} value={b.name}>
-                      {b.name} ({b.role}) — {formatOvers(matchState.bowlerOversMap[b.name] || 0)} ov
-                    </option>
-                  ))}
-                </select>
-              )}
               <button
+                type="button"
                 onClick={() => {
-                  if (!nextPlayerInput) return;
+                  if (!changeBatterInput || changeBatterInput === currentBatterName) {
+                    setPendingActionModal(null);
+                    return;
+                  }
                   commitMatchUpdate((prev) => {
-                    const newBatterObj = { name: nextPlayerInput, runs: 0, balls: 0, fours: 0, sixes: 0 };
-                    const replacedIsNonStriker = pendingActionModal.replacedSlot === 'nonStriker';
-                    const finalStriker = replacedIsNonStriker ? prev.striker : newBatterObj;
-                    const finalNonStriker = replacedIsNonStriker ? newBatterObj : prev.nonStriker;
-                    const nextBowler =
-                      pendingActionModal.isOverComplete && nextBowlerInput
-                        ? {
-                            name: nextBowlerInput,
-                            legalBalls: prev.bowlerOversMap[nextBowlerInput] || 0,
-                            runs: prev.bowlingScorecard?.[nextBowlerInput]?.runs || 0,
-                            wickets: prev.bowlingScorecard?.[nextBowlerInput]?.wickets || 0,
-                          }
-                        : prev.bowler;
+                    const prevSlotObj = isNonStriker ? prev.nonStriker : prev.striker;
                     const existingCard = prev.battingScorecard || [];
-                    const hasEntry = existingCard.some((e) => e.name === nextPlayerInput);
-                    const updatedBattingCard = hasEntry
-                      ? existingCard.map((e) => (e.name === nextPlayerInput ? { ...e, status: 'not out' } : e))
-                      : [...existingCard, { name: nextPlayerInput, runs: 0, balls: 0, fours: 0, status: 'not out' }];
+                    const prevEntry = existingCard.find((e) => e.name === changeBatterInput);
+                    const nextBatterObj = prevEntry
+                      ? {
+                          name: changeBatterInput,
+                          runs: prevEntry.runs || 0,
+                          balls: prevEntry.balls || 0,
+                          fours: prevEntry.fours || 0,
+                          sixes: prevEntry.sixes || 0,
+                        }
+                      : { name: changeBatterInput, runs: 0, balls: 0, fours: 0, sixes: 0 };
+
+                    let updatedCard = existingCard;
+                    // If the mistakenly selected batter had 0 runs and 0 balls, drop their empty row
+                    if (prevSlotObj && (prevSlotObj.runs || 0) === 0 && (prevSlotObj.balls || 0) === 0) {
+                      updatedCard = updatedCard.filter((e) => e.name !== prevSlotObj.name);
+                    }
+                    updatedCard = prevEntry
+                      ? updatedCard.map((e) => (e.name === changeBatterInput ? { ...e, status: 'not out' } : e))
+                      : [...updatedCard, { name: changeBatterInput, runs: 0, balls: 0, fours: 0, status: 'not out' }];
+
                     return {
                       ...prev,
-                      striker: finalStriker,
-                      nonStriker: finalNonStriker,
-                      battingScorecard: updatedBattingCard,
-                      bowler: nextBowler,
+                      striker: isNonStriker ? prev.striker : nextBatterObj,
+                      nonStriker: isNonStriker ? nextBatterObj : prev.nonStriker,
+                      dismissedBatters: (prev.dismissedBatters || []).filter((n) => n !== changeBatterInput),
+                      retiredHurtBatters: (prev.retiredHurtBatters || []).filter((n) => n !== changeBatterInput),
+                      battingScorecard: updatedCard,
                     };
-                  }, false);
+                  });
                   setPendingActionModal(null);
+                  showToast(`Batter changed to ${changeBatterInput}`);
                 }}
                 className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer"
               >
-                Confirm Batter & Resume
+                Update Batter
               </button>
             </div>
           </div>
@@ -1675,111 +1905,6 @@ export default function App() {
         );
       })()}
 
-
-      {isSponsorModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-black text-amber-400 uppercase">LED Screen Sponsors</h3>
-                <p className="text-xs text-slate-400">
-                  Control which sponsor slide is shown on the LED display (1–4)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSponsorModalOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center">
-              <img
-                src={SPONSOR_SLIDES[sponsorState.index]?.src}
-                alt={SPONSOR_SLIDES[sponsorState.index]?.label}
-                className="max-h-72 w-auto object-contain rounded-lg"
-              />
-              <div className="mt-2 text-xs font-bold text-slate-300">
-                Slide {sponsorState.index + 1} of {SPONSOR_SLIDES.length} —{' '}
-                <span className={sponsorState.visible ? 'text-emerald-400' : 'text-slate-500'}>
-                  {sponsorState.visible ? 'LIVE ON LED' : 'HIDDEN'}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              {SPONSOR_SLIDES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => updateSponsorState({ index: s.id })}
-                  className={`py-2.5 rounded-xl text-xs font-black border cursor-pointer ${
-                    sponsorState.index === s.id
-                      ? 'bg-amber-400 text-slate-950 border-amber-300'
-                      : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  updateSponsorState((prev) => ({
-                    ...prev,
-                    index: (prev.index - 1 + SPONSOR_SLIDES.length) % SPONSOR_SLIDES.length,
-                  }))
-                }
-                className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer"
-              >
-                ← Previous
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  updateSponsorState((prev) => ({
-                    ...prev,
-                    index: (prev.index + 1) % SPONSOR_SLIDES.length,
-                  }))
-                }
-                className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer"
-              >
-                Next →
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => updateSponsorState((prev) => ({ ...prev, visible: !prev.visible }))}
-                className={`flex-1 py-3 rounded-xl font-black text-sm cursor-pointer ${
-                  sponsorState.visible
-                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                }`}
-              >
-                {sponsorState.visible ? 'Back to Score View on LED' : 'Show Sponsors on LED'}
-              </button>
-              <button
-                type="button"
-                onClick={() => updateSponsorState((prev) => ({ ...prev, autoRotate: !prev.autoRotate }))}
-                className={`px-4 py-3 rounded-xl text-xs font-black border cursor-pointer ${
-                  sponsorState.autoRotate
-                    ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
-                    : 'bg-slate-950 text-slate-400 border-slate-800'
-                }`}
-              >
-                Auto-Rotate (8s): {sponsorState.autoRotate ? 'ON' : 'OFF'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {isSetupOpen && (
         <SetupNextMatchModal
