@@ -62,8 +62,8 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
   const [battingTeam, setBattingTeam] = useState('');
   const [bowlingTeam, setBowlingTeam] = useState('');
   const [totalOvers, setTotalOvers] = useState(match.totalOvers || 5);
-  const [starPlayer, setStarPlayer] = useState('');
-  const [rotatingOpener, setRotatingOpener] = useState('');
+  const [strikerName, setStrikerName] = useState('');
+  const [nonStrikerName, setNonStrikerName] = useState('');
   const [bowlerName, setBowlerName] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -75,8 +75,8 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
     setBattingTeam('');
     setBowlingTeam('');
     setBowlerName('');
-    setStarPlayer('');
-    setRotatingOpener('');
+    setStrikerName('');
+    setNonStrikerName('');
     setErrorMsg('');
   }, [stage, matchNumber, tournament?.lotteryConfirmed]);
 
@@ -90,8 +90,9 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
 
   const handleSelectBatting = (nextBat) => {
     setBattingTeam(nextBat);
-    setStarPlayer('');
-    setRotatingOpener('');
+    const nextSquad = nextBat ? TOURNAMENT_TEAMS[nextBat]?.players || [] : [];
+    setStrikerName(nextSquad[0]?.name || '');
+    setNonStrikerName(nextSquad[1]?.name || '');
     setErrorMsg('');
     if (nextBat && pairTeams.length === 2) {
       const other = pairTeams.find((t) => t !== nextBat) || '';
@@ -107,8 +108,9 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
     if (nextBowl && pairTeams.length === 2) {
       const other = pairTeams.find((t) => t !== nextBowl) || '';
       setBattingTeam(other);
-      setStarPlayer('');
-      setRotatingOpener('');
+      const otherSquad = other ? TOURNAMENT_TEAMS[other]?.players || [] : [];
+      setStrikerName(otherSquad[0]?.name || '');
+      setNonStrikerName(otherSquad[1]?.name || '');
     }
   };
 
@@ -239,52 +241,50 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
           </div>
         </div>
 
-        {isLeague && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
-            <div>
-              <label className="text-xs font-bold text-amber-400 block mb-1">
-                Star Player {battingTeam ? `from ${battingTeam}` : ''}
-              </label>
-              <select
-                value={starPlayer}
-                disabled={!battingTeam}
-                onChange={(e) => setStarPlayer(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm disabled:opacity-50"
-              >
-                <option value="">Select Star Player</option>
-                {battingSquad.map((p) => {
-                  const used = usedStarsForBatTeam.includes(p.name);
-                  return (
-                    <option key={p.name} value={p.name} disabled={used}>
-                      {p.name} {used ? '(Already Used)' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-emerald-400 block mb-1">
-                Rotating Opener {battingTeam ? `(${battingTeam})` : ''}
-              </label>
-              <select
-                value={rotatingOpener}
-                disabled={!battingTeam}
-                onChange={(e) => setRotatingOpener(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm disabled:opacity-50"
-              >
-                <option value="">Auto / Default</option>
-                {battingSquad.map((p) => {
-                  const used = usedRotForBatTeam.includes(p.name);
-                  return (
-                    <option key={p.name} value={p.name} disabled={used}>
-                      {p.name} {used ? '(Used)' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+          <div>
+            <label className="text-xs font-bold text-amber-400 block mb-1">
+              Opening Striker {battingTeam ? `(${battingTeam})` : ''}
+            </label>
+            <select
+              value={strikerName}
+              disabled={!battingTeam}
+              onChange={(e) => setStrikerName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm disabled:opacity-50"
+            >
+              <option value="">Select Opening Striker</option>
+              {battingSquad.map((p) => {
+                const used = isLeague && usedStarsForBatTeam.includes(p.name);
+                return (
+                  <option key={p.name} value={p.name}>
+                    {p.name} {used ? '(Used)' : ''}
+                  </option>
+                );
+              })}
+            </select>
           </div>
-        )}
+          <div>
+            <label className="text-xs font-bold text-emerald-400 block mb-1">
+              Opening Non-Striker {battingTeam ? `(${battingTeam})` : ''}
+            </label>
+            <select
+              value={nonStrikerName}
+              disabled={!battingTeam}
+              onChange={(e) => setNonStrikerName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm disabled:opacity-50"
+            >
+              <option value="">Select Opening Non-Striker</option>
+              {battingSquad.map((p) => {
+                const used = isLeague && usedRotForBatTeam.includes(p.name);
+                return (
+                  <option key={p.name} value={p.name}>
+                    {p.name} {used ? '(Used)' : ''}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+        </div>
 
         <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
           <button
@@ -313,6 +313,14 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
                 setErrorMsg('Please select an Opening Bowler.');
                 return;
               }
+              if (!strikerName || !nonStrikerName) {
+                setErrorMsg('Please select both Opening Striker and Opening Non-Striker.');
+                return;
+              }
+              if (strikerName === nonStrikerName) {
+                setErrorMsg('Opening Striker and Opening Non-Striker must be different players.');
+                return;
+              }
               onStartMatch({
                 matchStarted: true,
                 stage,
@@ -325,16 +333,10 @@ export default function SetupNextMatchModal({ match, tournament, onClose, onStar
                 bowlingTeam,
                 totalOvers,
                 bowlerName,
-                starPlayer: isLeague ? starPlayer || null : null,
-                rotatingOpener: isLeague ? rotatingOpener || null : null,
-                strikerName:
-                  isLeague && starPlayer
-                    ? starPlayer
-                    : battingSquad[0]?.name || 'Batter 1',
-                nonStrikerName:
-                  rotatingOpener && rotatingOpener !== starPlayer
-                    ? rotatingOpener
-                    : battingSquad.find((p) => p.name !== starPlayer)?.name || 'Batter 2',
+                starPlayer: isLeague ? strikerName : null,
+                rotatingOpener: isLeague ? nonStrikerName : null,
+                strikerName,
+                nonStrikerName,
               });
             }}
             className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer"
