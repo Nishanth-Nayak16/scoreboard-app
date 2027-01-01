@@ -1,25 +1,40 @@
-import React, { useEffect, useState } from 'react';
-import BallPill from './BallPill';
-import { calculateEconomy, calculateRunRate, calculateStrikeRate, formatOvers } from '../data/tournamentData';
+import React, { useEffect, useState } from "react";
+import BallPill from "./BallPill";
+import {
+  calculateEconomy,
+  calculateRunRate,
+  calculateStrikeRate,
+  formatOvers,
+} from "../data/tournamentData";
 
 const SPONSOR_SLIDES = [
-  '/sponsors/sponsor-4.jpg',
-  '/sponsors/sponsor-3.jpg',
-  '/sponsors/sponsor-2.jpg',
-  '/sponsors/sponsor-1.jpg',
+  "/sponsors/sponsor-4.jpg",
+  "/sponsors/sponsor-3.jpg",
+  "/sponsors/sponsor-2.jpg",
+  "/sponsors/sponsor-1.jpg",
 ];
 
 const FOOD_SLIDES = [
-  '/food/food-1.jpg',
-  '/food/food-2.jpg',
-  '/food/food-3.jpg',
-  '/food/food-4.jpg',
+  "/food/food-1.jpg",
+  "/food/food-2.jpg",
+  "/food/food-3.jpg",
+  "/food/food-4.jpg",
 ];
 
-export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onExitToScorer }) {
-  const ledMode = sponsorState?.mode || (sponsorState?.visible ? 'sponsors' : 'scoreboard');
+export default function BigScreenDisplay({
+  match,
+  isPowerPlay,
+  sponsorState,
+  onExitToScorer,
+}) {
+  const ledMode =
+    sponsorState?.mode || (sponsorState?.visible ? "sponsors" : "scoreboard");
   const activeSlides =
-    ledMode === 'sponsors' ? SPONSOR_SLIDES : ledMode === 'food' ? FOOD_SLIDES : [];
+    ledMode === "sponsors"
+      ? SPONSOR_SLIDES
+      : ledMode === "food"
+        ? FOOD_SLIDES
+        : [];
   const showSlideshowOverlay = activeSlides.length > 0;
   const [slideIdx, setSlideIdx] = useState(0);
 
@@ -36,17 +51,18 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
     return () => clearInterval(timer);
   }, [ledMode, showSlideshowOverlay, activeSlides.length]);
 
-  const activeSlideSrc = activeSlides[slideIdx % Math.max(1, activeSlides.length)];
+  const activeSlideSrc =
+    activeSlides[slideIdx % Math.max(1, activeSlides.length)];
 
   const sponsorOverlay = showSlideshowOverlay ? (
     <div className="fixed inset-0 z-40 bg-[#0B162C] flex flex-col items-center justify-center p-4 sm:p-6">
       <img
         src={activeSlideSrc}
-        alt={`${ledMode === 'food' ? 'Food Menu' : 'Sponsor'} ${slideIdx + 1}`}
+        alt={`${ledMode === "food" ? "Food Menu" : "Sponsor"} ${slideIdx + 1}`}
         className={
-          ledMode === 'food'
-            ? 'w-[96vw] h-[90vh] object-contain rounded-2xl shadow-2xl border-2 border-[#D4AF37]/60'
-            : 'max-h-[90vh] max-w-[96vw] w-auto h-auto object-contain rounded-2xl shadow-2xl border-2 border-[#D4AF37]/60'
+          ledMode === "food"
+            ? "w-[96vw] h-[90vh] object-contain rounded-2xl shadow-2xl"
+            : "max-h-[90vh] max-w-[96vw] w-auto h-auto object-contain rounded-2xl shadow-2xl border-2 border-[#D4AF37]/60"
         }
       />
       <div className="mt-3 flex items-center gap-2">
@@ -54,7 +70,7 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
           <span
             key={i}
             className={`h-2 rounded-full transition-all ${
-              i === slideIdx ? 'w-8 bg-[#F5C542]' : 'w-2 bg-slate-600'
+              i === slideIdx ? "w-8 bg-[#F5C542]" : "w-2 bg-slate-600"
             }`}
           />
         ))}
@@ -78,7 +94,7 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
 
         <header className="border-b-2 border-[#D4AF37]/40 pb-5 text-center px-28">
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase tracking-wide text-[#F5C542] leading-tight">
-            {(match.tournamentName || '').replace('2026-27', '2026\u201127')}
+            {(match.tournamentName || "").replace("2026-27", "2026\u201127")}
           </h1>
         </header>
 
@@ -91,7 +107,9 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
           </div>
           {match.battingTeam && match.bowlingTeam ? (
             <div className="text-3xl sm:text-5xl font-black text-[#F5C542] uppercase">
-              {match.battingTeam} <span className="text-slate-400 mx-2">vs</span> {match.bowlingTeam}
+              {match.battingTeam}{" "}
+              <span className="text-slate-400 mx-2">vs</span>{" "}
+              {match.bowlingTeam}
             </div>
           ) : (
             <p className="text-xl sm:text-2xl text-slate-300 font-bold">
@@ -148,7 +166,7 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
       <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#D4AF37]/40 pb-4 pr-36 sm:pr-40">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-3xl font-black uppercase tracking-wide leading-tight text-white">
-            {(match.tournamentName || '').replace('2026-27', '2026\u201127')}
+            {(match.tournamentName || "").replace("2026-27", "2026\u201127")}
           </h1>
           <p className="text-base sm:text-lg font-bold text-[#F5C542] uppercase">
             {match.matchTitle || `${match.battingTeam} vs ${match.bowlingTeam}`}
@@ -193,7 +211,8 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
             </div>
           ) : runsNeeded !== null ? (
             <div className="text-3xl font-black text-[#F5C542]">
-              NEED {runsNeeded} IN {ballsLeft} BALLS (TARGET {match.targetScore})
+              NEED {runsNeeded} IN {ballsLeft} BALLS (TARGET {match.targetScore}
+              )
             </div>
           ) : (
             <div className="text-xl font-bold text-slate-300">1st Innings</div>
@@ -221,20 +240,33 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
             <tbody className="divide-y divide-[#D4AF37]/15">
               {(match.battingScorecard || []).map((b, i) => {
                 const isCrease =
-                  (b.name === match.striker?.name || b.name === match.nonStriker?.name) &&
-                  b.status === 'not out';
+                  (b.name === match.striker?.name ||
+                    b.name === match.nonStriker?.name) &&
+                  b.status === "not out";
                 return (
-                  <tr key={`${b.name}-${i}`} className={isCrease ? 'bg-[#D4AF37]/15' : ''}>
+                  <tr
+                    key={`${b.name}-${i}`}
+                    className={isCrease ? "bg-[#D4AF37]/15" : ""}
+                  >
                     <td className="py-2.5 font-black text-white">
                       {b.name}
-                      {b.name === match.striker?.name && b.status === 'not out' && (
-                        <span className="ml-1.5 text-[#F5C542]">*</span>
-                      )}
+                      {b.name === match.striker?.name &&
+                        b.status === "not out" && (
+                          <span className="ml-1.5 text-[#F5C542]">*</span>
+                        )}
                     </td>
-                    <td className="py-2.5 text-sm text-slate-300">{b.status}</td>
-                    <td className="py-2.5 text-right font-black text-white">{b.runs}</td>
-                    <td className="py-2.5 text-right text-slate-200">{b.balls}</td>
-                    <td className="py-2.5 text-right text-slate-200">{b.fours}</td>
+                    <td className="py-2.5 text-sm text-slate-300">
+                      {b.status}
+                    </td>
+                    <td className="py-2.5 text-right font-black text-white">
+                      {b.runs}
+                    </td>
+                    <td className="py-2.5 text-right text-slate-200">
+                      {b.balls}
+                    </td>
+                    <td className="py-2.5 text-right text-slate-200">
+                      {b.fours}
+                    </td>
                     <td className="py-2.5 text-right text-slate-300">
                       {calculateStrikeRate(b.runs, b.balls)}
                     </td>
@@ -263,14 +295,20 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
               {bowlersArray.map((bw) => (
                 <tr
                   key={bw.name}
-                  className={bw.name === match.bowler?.name ? 'bg-[#D4AF37]/15' : ''}
+                  className={
+                    bw.name === match.bowler?.name ? "bg-[#D4AF37]/15" : ""
+                  }
                 >
                   <td className="py-2.5 font-black text-white">{bw.name}</td>
                   <td className="py-2.5 text-right text-slate-200">
                     {formatOvers(bw.legalBalls)}
                   </td>
-                  <td className="py-2.5 text-right text-slate-200">{bw.runs}</td>
-                  <td className="py-2.5 text-right font-black text-[#F5C542]">{bw.wickets}</td>
+                  <td className="py-2.5 text-right text-slate-200">
+                    {bw.runs}
+                  </td>
+                  <td className="py-2.5 text-right font-black text-[#F5C542]">
+                    {bw.wickets}
+                  </td>
                   <td className="py-2.5 text-right text-slate-300">
                     {calculateEconomy(bw.runs, bw.legalBalls)}
                   </td>
@@ -283,10 +321,14 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
 
       {/* Bottom Current Over Strip */}
       <footer className="bg-[#0F1E3D]/95 border-2 border-[#D4AF37]/40 rounded-3xl px-6 py-4 flex items-center gap-3 shadow-lg overflow-hidden">
-        <span className="text-xl font-black text-[#F5C542] shrink-0 whitespace-nowrap">THIS OVER:</span>
+        <span className="text-xl font-black text-[#F5C542] shrink-0 whitespace-nowrap">
+          THIS OVER:
+        </span>
         <div className="flex items-center gap-3 flex-nowrap overflow-x-auto pb-1 min-w-0 flex-1">
           {match.currentOverBalls.length === 0 ? (
-            <span className="text-lg text-slate-300 font-bold whitespace-nowrap">Ready for next over...</span>
+            <span className="text-lg text-slate-300 font-bold whitespace-nowrap">
+              Ready for next over...
+            </span>
           ) : (
             match.currentOverBalls.map((b, i) => (
               <div key={i} className="shrink-0">
