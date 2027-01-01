@@ -70,6 +70,14 @@ export default function App() {
   });
 
   const [isSetupOpen, setIsSetupOpen] = useState(false);
+  const [isSponsorModalOpen, setIsSponsorModalOpen] = useState(false);
+  const [sponsorState, setSponsorState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SPONSOR_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return { visible: false, index: 0, autoRotate: false };
+  });
   const [isLotteryOpen, setIsLotteryOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('scorer');
   const [scorecardInningsView, setScorecardInningsView] = useState('current');
@@ -121,6 +129,8 @@ export default function App() {
       const { type, payload } = event.data || {};
       if (type === 'SYNC_STATE' && payload) {
         setMatchState(payload);
+      } else if (type === 'SYNC_SPONSOR' && payload) {
+        setSponsorState(payload);
       } else if (type === 'HARD_RESET') {
         setHistory([]);
         if (payload && payload.match) {
@@ -131,8 +141,41 @@ export default function App() {
         }
       }
     };
-    return () => channel.close();
+    const onStorage = (e) => {
+      if (e.key === SPONSOR_STORAGE_KEY && e.newValue) {
+        try {
+          setSponsorState(JSON.parse(e.newValue));
+        } catch (err) {}
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      channel.close();
+    };
   }, []);
+
+  const updateSponsorState = useCallback((updater) => {
+    setSponsorState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+      try {
+        localStorage.setItem(SPONSOR_STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {}
+      channelRef.current?.postMessage({ type: 'SYNC_SPONSOR', payload: next });
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (viewMode !== 'scorer' || !sponsorState.visible || !sponsorState.autoRotate) return;
+    const timer = setInterval(() => {
+      updateSponsorState((prev) => ({
+        ...prev,
+        index: (prev.index + 1) % SPONSOR_SLIDES.length,
+      }));
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [viewMode, sponsorState.visible, sponsorState.autoRotate, updateSponsorState]);
 
   const commitMatchUpdate = useCallback((updaterFn, saveToHistory = true) => {
     setMatchState((prev) => {
@@ -886,7 +929,7 @@ export default function App() {
   const isMatchOverHeader = Boolean(matchState.matchStarted && matchState.matchResult);
 
   if (viewMode === 'screen') {
-    return <BigScreenDisplay match={matchState} isPowerPlay={isPowerPlay} onExitToScorer={() => setViewMode('scorer')} />;
+    return <BigScreenDisplay match={matchState} isPowerPlay={isPowerPlay} sponsorState={sponsorState} onExitToScorer={() => setViewMode('scorer')} />;
   }
 
   const allowedBowlers = getAllowedBowlers(matchState.bowlingTeam);
@@ -936,6 +979,22 @@ export default function App() {
           >
             <Tv className="w-4 h-4" />
             LED Screen
+          </button>
+
+          <button
+            onClick={() => setIsSponsorModalOpen(true)}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs border cursor-pointer ${
+              sponsorState.visible
+                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-400/50'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                sponsorState.visible ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
+              }`}
+            />
+            Sponsors ({sponsorState.visible ? `${sponsorState.index + 1}/4 LIVE` : 'Off'})
           </button>
 
           <button
@@ -1598,6 +1657,112 @@ export default function App() {
           />
         );
       })()}
+
+
+      {isSponsorModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-black text-amber-400 uppercase">LED Screen Sponsors</h3>
+                <p className="text-xs text-slate-400">
+                  Control which sponsor slide is shown on the LED display (1–4)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSponsorModalOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center">
+              <img
+                src={SPONSOR_SLIDES[sponsorState.index]?.src}
+                alt={SPONSOR_SLIDES[sponsorState.index]?.label}
+                className="max-h-72 w-auto object-contain rounded-lg"
+              />
+              <div className="mt-2 text-xs font-bold text-slate-300">
+                Slide {sponsorState.index + 1} of {SPONSOR_SLIDES.length} —{' '}
+                <span className={sponsorState.visible ? 'text-emerald-400' : 'text-slate-500'}>
+                  {sponsorState.visible ? 'LIVE ON LED' : 'HIDDEN'}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              {SPONSOR_SLIDES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => updateSponsorState({ index: s.id })}
+                  className={`py-2.5 rounded-xl text-xs font-black border cursor-pointer ${
+                    sponsorState.index === s.id
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  updateSponsorState((prev) => ({
+                    ...prev,
+                    index: (prev.index - 1 + SPONSOR_SLIDES.length) % SPONSOR_SLIDES.length,
+                  }))
+                }
+                className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer"
+              >
+                ← Previous
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSponsorState((prev) => ({
+                    ...prev,
+                    index: (prev.index + 1) % SPONSOR_SLIDES.length,
+                  }))
+                }
+                className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer"
+              >
+                Next →
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => updateSponsorState((prev) => ({ ...prev, visible: !prev.visible }))}
+                className={`flex-1 py-3 rounded-xl font-black text-sm cursor-pointer ${
+                  sponsorState.visible
+                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                }`}
+              >
+                {sponsorState.visible ? 'Hide Sponsors from LED' : 'Show on LED Screen'}
+              </button>
+              <button
+                type="button"
+                onClick={() => updateSponsorState((prev) => ({ ...prev, autoRotate: !prev.autoRotate }))}
+                className={`px-4 py-3 rounded-xl text-xs font-black border cursor-pointer ${
+                  sponsorState.autoRotate
+                    ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
+                    : 'bg-slate-950 text-slate-400 border-slate-800'
+                }`}
+              >
+                Auto-Rotate (8s): {sponsorState.autoRotate ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isSetupOpen && (
         <SetupNextMatchModal

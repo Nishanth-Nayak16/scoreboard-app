@@ -2,7 +2,38 @@ import React from 'react';
 import BallPill from './BallPill';
 import { calculateEconomy, calculateRunRate, calculateStrikeRate, formatOvers } from '../data/tournamentData';
 
-export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer }) {
+const SPONSOR_SLIDES = [
+  '/sponsors/sponsor-1.jpg',
+  '/sponsors/sponsor-2.jpg',
+  '/sponsors/sponsor-3.jpg',
+  '/sponsors/sponsor-4.jpg',
+];
+
+export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onExitToScorer }) {
+  const showSponsorOverlay = Boolean(sponsorState?.visible);
+  const sponsorIdx = ((sponsorState?.index || 0) % SPONSOR_SLIDES.length + SPONSOR_SLIDES.length) % SPONSOR_SLIDES.length;
+  const activeSponsorSrc = SPONSOR_SLIDES[sponsorIdx];
+
+  const sponsorOverlay = showSponsorOverlay ? (
+    <div className="fixed inset-0 z-40 bg-[#050811] flex flex-col items-center justify-center p-4 sm:p-6">
+      <img
+        src={activeSponsorSrc}
+        alt={`Sponsor ${sponsorIdx + 1}`}
+        className="max-h-[90vh] max-w-[96vw] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-amber-400/30"
+      />
+      <div className="mt-3 flex items-center gap-2">
+        {SPONSOR_SLIDES.map((_, i) => (
+          <span
+            key={i}
+            className={`h-2 rounded-full transition-all ${
+              i === sponsorIdx ? 'w-8 bg-amber-400' : 'w-2 bg-slate-600'
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  ) : null;
+
   if (!match.matchStarted) {
     return (
       <div className="min-h-screen w-full bg-[#050811] text-white flex flex-col justify-between p-8 sm:p-12 select-none relative overflow-hidden group">
@@ -14,6 +45,8 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
             Back to Scorer
           </button>
         </div>
+
+        {sponsorOverlay}
 
         <header className="border-b-2 border-slate-800 pb-5 text-center px-28">
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase tracking-wide text-white leading-tight">
@@ -65,6 +98,8 @@ export default function BigScreenDisplay({ match, isPowerPlay, onExitToScorer })
           Back to Scorer
         </button>
       </div>
+
+      {sponsorOverlay}
 
       {match.activeBanner && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-10 bg-slate-950/80 backdrop-blur-md">
