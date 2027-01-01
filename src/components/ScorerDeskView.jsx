@@ -103,6 +103,8 @@ export default function ScorerDeskView({
       onOpenExtra('noball', selectedRuns);
     } else if (type === 'OUT') {
       onOpenWicket('OUT', selectedRuns);
+    } else if (type === 'RUN_OUT') {
+      onOpenWicket('RUN_OUT', selectedRuns);
     } else {
       onRunClick(selectedRuns);
     }
@@ -411,27 +413,38 @@ export default function ScorerDeskView({
             </button>
           </div>
 
-          {/* Separate Single OUT Button + Rare Special Out */}
+          {/* OUT Controls: 1. Bowler OUT, 2. RUN OUT (not credited to bowler), 3. SPECIAL OUT */}
           <div className="pt-2 border-t border-slate-800 space-y-2.5">
             <button
               type="button"
               disabled={isScoringDisabled}
               onClick={() => handleDeliveryAction('OUT')}
-              className="w-full py-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-black text-base uppercase tracking-wider cursor-pointer"
+              className="w-full py-3.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-black text-sm uppercase tracking-wide cursor-pointer"
             >
-              OUT{selectedRuns > 0 ? ` (+${selectedRuns} run${selectedRuns === 1 ? '' : 's'})` : ''}
+              OUT (Bowled | Caught | Stumped | 6 out | Other)
+              {selectedRuns > 0 ? ` (+${selectedRuns} run${selectedRuns === 1 ? '' : 's'})` : ''}
             </button>
-            <button
-              type="button"
-              disabled={isScoringDisabled}
-              onClick={() => {
-                onOpenSpecialOut(selectedRuns);
-                setSelectedRuns(0);
-              }}
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-300 border border-amber-400/40 font-black text-xs uppercase tracking-wider cursor-pointer"
-            >
-              Special Out (No Ball / Bye + Out)
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={isScoringDisabled}
+                onClick={() => handleDeliveryAction('RUN_OUT')}
+                className="w-full py-3 px-3 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-40 text-white font-black text-xs uppercase tracking-wider cursor-pointer"
+              >
+                RUN OUT{selectedRuns > 0 ? ` (+${selectedRuns} run${selectedRuns === 1 ? '' : 's'})` : ''}
+              </button>
+              <button
+                type="button"
+                disabled={isScoringDisabled}
+                onClick={() => {
+                  onOpenSpecialOut(selectedRuns);
+                  setSelectedRuns(0);
+                }}
+                className="w-full py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-300 border border-amber-400/40 font-black text-xs uppercase tracking-wider cursor-pointer"
+              >
+                SPECIAL OUT (NO BALL / BYE + OUT)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -441,11 +454,15 @@ export default function ScorerDeskView({
             <div className="text-xs font-black uppercase text-slate-400">
               Current Over ({currentOverNumber} of {matchState.totalOvers})
             </div>
-            <div className="flex items-center gap-2 flex-wrap min-h-[2.5rem]">
+            <div className="flex items-center gap-2 flex-nowrap overflow-x-auto pb-1 min-h-[2.75rem]">
               {matchState.currentOverBalls.length === 0 ? (
-                <span className="text-xs text-slate-500">Ready for first delivery...</span>
+                <span className="text-xs text-slate-500 whitespace-nowrap">Ready for first delivery...</span>
               ) : (
-                matchState.currentOverBalls.map((ball, idx) => <BallPill key={idx} ball={ball} />)
+                matchState.currentOverBalls.map((ball, idx) => (
+                  <div key={idx} className="shrink-0">
+                    <BallPill ball={ball} />
+                  </div>
+                ))
               )}
             </div>
           </div>

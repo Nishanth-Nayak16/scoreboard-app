@@ -267,13 +267,19 @@ export default function BigScreenDisplay({ match, isPowerPlay, sponsorState, onE
       </section>
 
       {/* Bottom Current Over Strip */}
-      <footer className="bg-[#0F1E3D]/95 border-2 border-[#D4AF37]/40 rounded-3xl px-6 py-4 flex items-center gap-3 flex-wrap shadow-lg">
-        <span className="text-xl font-black text-[#F5C542]">THIS OVER:</span>
-        {match.currentOverBalls.length === 0 ? (
-          <span className="text-lg text-slate-300 font-bold">Ready for next over...</span>
-        ) : (
-          match.currentOverBalls.map((b, i) => <BallPill key={i} ball={b} size="lg" />)
-        )}
+      <footer className="bg-[#0F1E3D]/95 border-2 border-[#D4AF37]/40 rounded-3xl px-6 py-4 flex items-center gap-3 shadow-lg overflow-hidden">
+        <span className="text-xl font-black text-[#F5C542] shrink-0 whitespace-nowrap">THIS OVER:</span>
+        <div className="flex items-center gap-3 flex-nowrap overflow-x-auto pb-1 min-w-0 flex-1">
+          {match.currentOverBalls.length === 0 ? (
+            <span className="text-lg text-slate-300 font-bold whitespace-nowrap">Ready for next over...</span>
+          ) : (
+            match.currentOverBalls.map((b, i) => (
+              <div key={i} className="shrink-0">
+                <BallPill ball={b} size="lg" />
+              </div>
+            ))
+          )}
+        </div>
       </footer>
     </div>
   );
