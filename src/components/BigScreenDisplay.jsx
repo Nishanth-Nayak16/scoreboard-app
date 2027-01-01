@@ -81,15 +81,6 @@ export default function BigScreenDisplay({
   if (!match.matchStarted) {
     return (
       <div className="min-h-screen w-full bg-gradient-to-br from-[#0B162C] via-[#102242] to-[#081021] text-white flex flex-col justify-between p-8 sm:p-12 select-none relative overflow-hidden group">
-        <div className="fixed top-4 right-4 z-50 opacity-30 group-hover:opacity-100 transition-opacity">
-          <button
-            onClick={onExitToScorer}
-            className="px-4 py-2 rounded-xl bg-[#F5C542] text-[#0B162C] font-black text-xs cursor-pointer shadow-lg"
-          >
-            Back to Scorer
-          </button>
-        </div>
-
         {sponsorOverlay}
 
         <header className="border-b-2 border-[#D4AF37]/40 pb-5 text-center px-28">
@@ -136,15 +127,6 @@ export default function BigScreenDisplay({
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#0B162C] via-[#102242] to-[#081021] text-white flex flex-col justify-between p-5 sm:p-8 select-none relative overflow-x-hidden group">
-      <div className="fixed top-4 right-4 z-50 opacity-30 group-hover:opacity-100 transition-opacity">
-        <button
-          onClick={onExitToScorer}
-          className="px-4 py-2 rounded-xl bg-[#F5C542] text-[#0B162C] font-black text-xs cursor-pointer shadow-lg"
-        >
-          Back to Scorer
-        </button>
-      </div>
-
       {sponsorOverlay}
 
       {match.activeBanner && (
