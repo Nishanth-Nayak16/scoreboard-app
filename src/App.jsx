@@ -82,9 +82,15 @@ export default function App() {
   const [sponsorState, setSponsorState] = useState(() => {
     try {
       const saved = localStorage.getItem(SPONSOR_STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...parsed,
+          mode: parsed.mode || (parsed.visible ? 'sponsors' : 'scoreboard'),
+        };
+      }
     } catch (e) {}
-    return { visible: false, index: 0, autoRotate: false };
+    return { mode: 'scoreboard', visible: false, index: 0, autoRotate: false };
   });
   const [isLotteryOpen, setIsLotteryOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('scorer');
@@ -428,7 +434,7 @@ export default function App() {
           } else if (effectiveWicketKind === 'CAUGHT') {
             dismissalText = `c ${fielderName || 'Fielder'} b ${prev.bowler.name}`;
           } else if (effectiveWicketKind === 'RUN_OUT') {
-            dismissalText = `run out (${fielderName || 'Fielder'})`;
+            dismissalText = fielderName ? `run out (${fielderName})` : 'run out';
           } else if (effectiveWicketKind === 'STUMPED') {
             dismissalText = `st b ${prev.bowler.name}`;
           } else if (effectiveWicketKind === 'SIX_OUT') {
@@ -1055,22 +1061,37 @@ export default function App() {
             LED Screen
           </button>
 
-          <button
-            type="button"
-            onClick={() => updateSponsorState((prev) => ({ ...prev, visible: !prev.visible }))}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs border cursor-pointer ${
-              sponsorState.visible
-                ? 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-400/50'
-                : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-400/50'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                sponsorState.visible ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'
-              }`}
-            />
-            {sponsorState.visible ? 'LED: Back to Score View' : 'LED: Show Sponsors'}
-          </button>
+          <div className="bg-slate-950 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+            {[
+              { id: 'scoreboard', label: 'Scoreboard' },
+              { id: 'sponsors', label: 'Sponsors' },
+              { id: 'food', label: 'Food Menu' },
+            ].map((m) => {
+              const currentLedMode =
+                sponsorState.mode || (sponsorState.visible ? 'sponsors' : 'scoreboard');
+              const isActive = currentLedMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() =>
+                    updateSponsorState((prev) => ({
+                      ...prev,
+                      mode: m.id,
+                      visible: m.id === 'sponsors',
+                    }))
+                  }
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
 
 
 
@@ -1158,7 +1179,7 @@ export default function App() {
           onOpenChangeBatter={openChangeBatter}
           onRetireBatter={retireBatter}
           onShowBanner={(text) => {
-            const clean = (text || '').trim();
+            const clean = (text || '').trim().slice(0, 20);
             if (!clean) return;
             commitMatchUpdate(
               (prev) => ({
@@ -1205,9 +1226,10 @@ export default function App() {
           onOpenSetup={() => setIsSetupOpen(true)}
           onStartNextInnings={openStartNextInningsModal}
           onOpenNextScheduledMatch={openNextScheduledMatch}
-          onOpenWicket={(_mode = 'OUT', initialRuns = 0) => {
+          onOpenWicket={(mode = 'OUT', initialRuns = 0) => {
             setPendingActionModal({
               type: 'wicket_options',
+              wicketKind: mode === 'RUN_OUT' ? 'RUN_OUT' : 'OUT',
               outRuns: Math.max(0, parseInt(initialRuns, 10) || 0),
             });
           }}
@@ -1384,7 +1406,8 @@ export default function App() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-rose-400 uppercase">
-                Who Got Out?{pendingActionModal.outRuns > 0 ? ` (+${pendingActionModal.outRuns} run${pendingActionModal.outRuns === 1 ? '' : 's'})` : ''}
+                {pendingActionModal.wicketKind === 'RUN_OUT' ? 'Who Got Run Out?' : 'Who Got Out?'}
+                {pendingActionModal.outRuns > 0 ? ` (+${pendingActionModal.outRuns} run${pendingActionModal.outRuns === 1 ? '' : 's'})` : ''}
               </h3>
               <button
                 type="button"
@@ -1401,7 +1424,7 @@ export default function App() {
                   recordBall({
                     runsScored: pendingActionModal.outRuns || 0,
                     isWicket: true,
-                    wicketKind: 'OUT',
+                    wicketKind: pendingActionModal.wicketKind || 'OUT',
                     outBatterRole: 'striker',
                   });
                   setPendingActionModal(null);
@@ -1416,7 +1439,7 @@ export default function App() {
                   recordBall({
                     runsScored: pendingActionModal.outRuns || 0,
                     isWicket: true,
-                    wicketKind: 'OUT',
+                    wicketKind: pendingActionModal.wicketKind || 'OUT',
                     outBatterRole: 'nonStriker',
                   });
                   setPendingActionModal(null);
@@ -1537,7 +1560,7 @@ export default function App() {
                     runsScored: parsedSpecialRuns,
                     extraType: specialOutExtra,
                     isWicket: true,
-                    wicketKind: 'OUT',
+                    wicketKind: 'RUN_OUT',
                     outBatterRole: specialOutTarget,
                   });
                   setPendingActionModal(null);

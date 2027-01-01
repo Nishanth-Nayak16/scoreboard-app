@@ -472,7 +472,7 @@ export default function ScorerDeskView({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-black uppercase text-amber-400">
-              LED Screen Message Banner
+              LED Screen Message Banner ({bannerInput.length}/20)
             </span>
             {matchState.activeBanner && (
               <button
@@ -487,16 +487,18 @@ export default function ScorerDeskView({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!bannerInput.trim()) return;
-              onShowBanner(bannerInput);
+              const trimmed = bannerInput.trim().slice(0, 20);
+              if (!trimmed) return;
+              onShowBanner(trimmed);
             }}
             className="flex gap-2"
           >
             <input
               type="text"
+              maxLength={20}
               value={bannerInput}
-              onChange={(e) => setBannerInput(e.target.value)}
-              placeholder="Type message to show on LED..."
+              onChange={(e) => setBannerInput(e.target.value.slice(0, 20))}
+              placeholder="Type message (max 20 chars)..."
               className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white placeholder-slate-500"
             />
             <button
